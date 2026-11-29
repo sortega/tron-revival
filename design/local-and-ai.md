@@ -135,9 +135,13 @@ and navigation keys collide with browser shortcuts. All schemes follow the same 
 
 On touch devices the on-screen steering ([touch-controls.md](./touch-controls.md)) and the
 action button drive the first local human. A local game on
-a touch device therefore supports one human (plus bots) unless a keyboard is attached.
+a touch device therefore supports one human (plus bots) unless a keyboard or gamepads are
+attached.
 
-`InputManager` owns all key listeners and returns `Map<SlotIndex, TronInput>` each tick.
+Gamepads add to the keys of the player they drive, without any set-up: every pad for a
+lone human, the n-th pad for the n-th of several ([gamepad.md](./gamepad.md)).
+
+`InputManager` owns all key listeners, polls the pads and returns `Map<SlotIndex, TronInput>` each tick.
 
 ### Finding yourself: the countdown sign
 
@@ -149,7 +153,8 @@ this machine** (control type `local`; nothing for bots, remote players or specta
   drive off to;
 - `YOU`, or the nickname when several people play on this machine;
 - on the desktop layout only, the keys of that player's scheme (`← →` / `↑`, or the two
-  lines of the solo scheme). The phone layout has its controls on screen already.
+  lines of the solo scheme). The phone layout has its controls on screen already;
+- `PAD N` if a gamepad drives that player.
 
 The text goes on the side of the head with more room, inside the arena. It is drawn on the
 canvas over the countdown veil and disappears with it (`TronRenderer.drawOwnPlayerSigns`).

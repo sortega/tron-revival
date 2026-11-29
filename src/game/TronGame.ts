@@ -7,7 +7,7 @@ import type { SlotIndex } from '../types/lobby';
 import { LEVELS } from '../types/game';
 import { SPEED_UP_FACTOR, TICK_RATE } from './constants';
 import { CANVAS_ASPECT, TronRenderer } from './TronRenderer';
-import { InputManager, isTouchDevice, isIOS } from './input/InputManager';
+import { InputManager, anyPadAction, isTouchDevice, isIOS } from './input/InputManager';
 import { CONTROL_SCHEMES } from './input/controlSchemes';
 import type { InputBinding } from './input/InputManager';
 import { getSoundManager, type SoundName } from './SoundManager';
@@ -134,9 +134,23 @@ export class TronGame implements Screen {
     return humans.map(p => {
       const scheme = p.control.type === 'local' ? CONTROL_SCHEMES[p.control.scheme] : null;
       const name = humans.length > 1 ? `<span style="color: ${p.color};">${escapeHtml(p.nickname)}</span>: ` : '';
-      return `<div>${name}${scheme?.label ?? ''}</div>`;
+      const pad = this.input?.padLabel(p.slotIndex);
+      return `<div>${name}${scheme?.label ?? ''}${pad ? ` · ${pad}` : ''}</div>`;
     }).join('');
   }
+
+  // Gamepads came or went (design/gamepad.md): say who has which
+  private readonly refreshPads = (): void => {
+    const hint = document.getElementById('controlsHint');
+    if (hint) hint.innerHTML = this.controlsHint();
+    const labels = new Map<SlotIndex, string>();
+    for (const { slot } of this.localBindings()) {
+      const label = this.input?.padLabel(slot);
+      if (label) labels.set(slot, label);
+    }
+    this.renderer?.setPadLabels(labels);
+    this.dirty = true;
+  };
 
   render(): void {
     const isTouch = isTouchDevice();
@@ -257,6 +271,7 @@ export class TronGame implements Screen {
     document.addEventListener('keydown', this.fpsKeyHandler);
     document.getElementById('gameCanvas')?.addEventListener('pointerdown', () => { this.watcherHolds = true; });
     for (const type of ['keyup', 'pointerup', 'pointercancel', 'blur']) window.addEventListener(type, this.watcherRelease);
+    for (const type of ['gamepadconnected', 'gamepaddisconnected']) window.addEventListener(type, this.refreshPads);
 
     // Double-tap on game canvas to toggle FPS on mobile
     if (isTouch) {
@@ -327,8 +342,7 @@ export class TronGame implements Screen {
       this.input.initTouchControls(slot, steerZone, actionButton, modeButton, () => this.steerableHeading(slot));
     }
 
-    const hint = document.getElementById('controlsHint');
-    if (hint) hint.innerHTML = this.controlsHint();
+    this.refreshPads();
   }
 
   // Network games: the join badge (room code, QR, spectator count) and what this user
@@ -508,6 +522,7 @@ export class TronGame implements Screen {
     // Initialize renderer (desktop mode)
     const canvasContainer = document.getElementById('gameCanvas')!;
     this.renderer = new TronRenderer(canvasContainer, this.config.players, false);
+    this.refreshPads();
   }
 
   private renderMobileLayout(): void {
@@ -845,6 +860,7 @@ export class TronGame implements Screen {
     // Initialize renderer (mobile fullscreen mode)
     const canvasContainer = document.getElementById('gameCanvas')!;
     this.renderer = new TronRenderer(canvasContainer, this.config.players, true);
+    this.refreshPads();
 
     // What is left of the screen on each side of the canvas: the room for the controls
     const layout = this.container.querySelector<HTMLElement>('.mobile-game-layout')!;
@@ -877,11 +893,11 @@ export class TronGame implements Screen {
     return isTouchDevice() ? 'Hold the arena to speed up time' : 'Hold space to speed up time';
   }
 
-  // Holding action (or, without a player here, space or the arena) speeds the round up
+  // Holding action (or, without a player here, space, the arena or a pad's action) speeds the round up
   // while that is offered; the press must have begun during the offer
   private checkSpeedUp(inputs: ReadonlyMap<SlotIndex, TronInput>): void {
     if (!this.session.setSpeedUp) return;
-    let pressed = inputs.size === 0 && this.watcherHolds;
+    let pressed = inputs.size === 0 && (this.watcherHolds || anyPadAction());
     for (const input of inputs.values()) pressed ||= input.action;
     const fresh = pressed && !this.actionWasPressed;
     this.actionWasPressed = pressed;
@@ -992,6 +1008,7 @@ export class TronGame implements Screen {
         const name = this.config.players.find(p => p.slotIndex === d.slotIndex)?.nickname ?? d.slotIndex;
         console.info(`[game] ${name} died: ${d.cause}${d.by !== undefined ? ` by slot ${d.by}` : ''} at ${d.x},${d.y}`);
         renderer.recordDeath(d.slotIndex, d.cause, d.by);
+        this.input?.rumble(d.slotIndex);
       }
     }
     if (state.ridiculousDeathSlots) {
@@ -1092,6 +1109,7 @@ export class TronGame implements Screen {
       this.fpsKeyHandler = null;
     }
     for (const type of ['keyup', 'pointerup', 'pointercancel', 'blur']) window.removeEventListener(type, this.watcherRelease);
+    for (const type of ['gamepadconnected', 'gamepaddisconnected']) window.removeEventListener(type, this.refreshPads);
 
     this.input?.cleanup();
     this.input = null;

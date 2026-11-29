@@ -6,6 +6,8 @@ import { getSlotColor } from '../types/lobby';
 import { normalizeLevelMode } from '../game/levelMode';
 import { bindLevelPicker, levelPickerHtml } from './levelPicker';
 import { CONTROL_SCHEMES } from '../game/input/controlSchemes';
+import { padLabel } from '../game/input/gamepad';
+import { readPads } from '../game/input/InputManager';
 import { SLOTS, SLOT_KINDS, assignSchemes, buildLocalConfig, canStartLocal, defaultLocalSetup } from '../game/localSetup';
 import type { LocalSetupState, LocalSlotKind } from '../game/localSetup';
 import { createHostSession } from '../game/session/WorkerHostSession';
@@ -34,6 +36,9 @@ function loadSetup(): LocalSetupState {
 
 export class LocalSetup implements Screen {
   private setup: LocalSetupState = loadSetup();
+  // Gamepads on screen now; polled, because not every browser fires the events reliably
+  private padCount = 0;
+  private padTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(private container: HTMLElement, private screenManager: ScreenManager) {}
 
@@ -42,11 +47,17 @@ export class LocalSetup implements Screen {
     const schemes = assignSchemes(setup.slots);
     const canStart = canStartLocal(setup);
 
+    // Gamepads (design/gamepad.md): the n-th pad for the n-th human
+    const padCount = readPads().length;
+    this.padCount = padCount;
+    const humans = SLOTS.filter(slot => setup.slots[slot] === 'human');
+
     const rows = SLOTS.map(slot => {
       const kind = setup.slots[slot]!;
       const color = getSlotColor(setup.gameMode, slot);
       const scheme = schemes.get(slot);
-      const detail = kind === 'human' && scheme ? CONTROL_SCHEMES[scheme].label : '';
+      const pad = kind === 'human' ? padLabel(humans.indexOf(slot), humans.length, padCount) : null;
+      const detail = kind === 'human' && scheme ? `${CONTROL_SCHEMES[scheme].label}${pad ? ` · or ${pad}` : ''}` : '';
       return `
         <div class="ui-seat setup-seat">
           <div class="ui-seat-dot" style="background: ${color};
@@ -66,6 +77,7 @@ export class LocalSetup implements Screen {
           <div class="setup-col">
             <h3 class="ui-heading">Players</h3>
             ${rows}
+            <div id="padHint" class="setup-pads">Gamepads: ${padCount > 0 ? `${padCount} connected` : 'press a button on a pad to use it'}</div>
           </div>
           <div class="setup-col">
             <div class="ui-field setup-mode">
@@ -109,6 +121,11 @@ export class LocalSetup implements Screen {
       this.screenManager.showGame(config, createHostSession(config));
     });
     document.getElementById('backBtn')?.addEventListener('click', () => this.screenManager.showMainMenu());
+
+    // Not while a list is open: rendering would close it
+    this.padTimer ??= setInterval(() => {
+      if (readPads().length !== this.padCount && document.activeElement?.tagName !== 'SELECT') this.render();
+    }, 500);
   }
 
   private update(): void {
@@ -117,6 +134,7 @@ export class LocalSetup implements Screen {
   }
 
   cleanup(): void {
-    // Nothing to release
+    if (this.padTimer !== null) clearInterval(this.padTimer);
+    this.padTimer = null;
   }
 }

@@ -11,6 +11,7 @@ High-level architecture of the web revival of Teratron. Detailed designs:
 - [teams.md](./teams.md) — team mode: scoring and how it is shown
 - [spectators.md](./spectators.md) — watching a game, the join code on the game screen, joining from the next round
 - [touch-controls.md](./touch-controls.md) — steering on phones
+- [gamepad.md](./gamepad.md) — game controllers
 - [screen-layout.md](./screen-layout.md) — menu, local set-up and lobby on a desktop and on a
   phone held either way
 - [display-layer.md](./display-layer.md) — the display bitmap, kept apart from the collision
@@ -35,6 +36,7 @@ High-level architecture of the web revival of Teratron. Detailed designs:
 | Rendering | Canvas 2D: level + trail layers derived from a display bitmap, composited every frame |
 | Multiplayer transport | Trystero (WebRTC data channels, Nostr signaling), optional TURN |
 | Wire format | MessagePack with compact positional encodings |
+| Gamepad input | Gamepad API, polled once per tick; pads add to the keys of the player they drive ([gamepad.md](./gamepad.md)) |
 | Touch input | Own touch handling with selectable steering modes ([touch-controls.md](./touch-controls.md)); nipplejs only for the legacy stick |
 | Tests | Vitest (headless simulation, bots, simulated network), Playwright-driven Chrome for e2e |
 

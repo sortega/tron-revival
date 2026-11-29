@@ -55,6 +55,8 @@ export class TronRenderer {
   private players: GamePlayer[];
   // Keyboard hints next to the "this is you" sign of the countdown: not on touch layouts
   private readonly showKeys: boolean;
+  // The gamepad of each player steered here, if any (`pad 2`), for the same sign
+  private padLabels: ReadonlyMap<number, string> = new Map();
 
   // Sprite atlas for items/portals
   private spriteAtlas: SpriteAtlas | null = null;
@@ -369,6 +371,11 @@ export class TronRenderer {
   /** The players changed at a round start (design/spectators.md). */
   setPlayers(players: GamePlayer[]): void {
     this.players = players;
+  }
+
+  /** The gamepads of the players steered on this machine (design/gamepad.md). */
+  setPadLabels(labels: ReadonlyMap<number, string>): void {
+    this.padLabels = labels;
   }
 
   /** Who is watching, shown on the round summary; null in local games. */
@@ -970,6 +977,8 @@ export class TronRenderer {
       const scheme = config.control.type === 'local' ? CONTROL_SCHEMES[config.control.scheme] : null;
       const lines = [own.length > 1 ? config.nickname : 'YOU'];
       if (this.showKeys && scheme) lines.push(...scheme.label.split(' · '));
+      const pad = this.padLabels.get(config.slotIndex);
+      if (pad) lines.push(pad.toUpperCase());
       const below = y < PLAY_HEIGHT / 2;
       ctx.font = 'bold 13px monospace';
       ctx.textBaseline = 'middle';

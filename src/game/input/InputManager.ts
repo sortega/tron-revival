@@ -1,10 +1,25 @@
-// InputManager - keyboard and touch input for all human players on this machine
+// InputManager - keyboard, touch and gamepad input for all human players on this machine
 
 import type { SlotIndex } from '../../types/lobby';
 import type { ControlScheme, TronInput } from '../../types/game';
 
 import { CONTROL_SCHEMES } from './controlSchemes';
+import { connectedPads, mergeInputs, padInput, padLabel, padsOf } from './gamepad';
 import { TouchControls } from './TouchControls';
+
+/** The connected gamepads, in the browser's order (design/gamepad.md). */
+export function readPads(): Gamepad[] {
+  try {
+    return connectedPads(navigator.getGamepads?.() ?? []);
+  } catch {
+    return []; // Forbidden by a permissions policy
+  }
+}
+
+/** True while action is held on any pad (for a user without a player here). */
+export function anyPadAction(): boolean {
+  return readPads().some(pad => padInput(pad).action);
+}
 
 // True when the primary input is touch (phones, tablets). Touch-screen laptops
 // report a fine primary pointer and get the desktop layout.
@@ -50,20 +65,38 @@ export class InputManager {
   /** Current input of every local human player. */
   getInputs(): Map<SlotIndex, TronInput> {
     const inputs = new Map<SlotIndex, TronInput>();
-    for (const { slot, scheme } of this.bindings) {
+    const pads = readPads();
+    this.bindings.forEach(({ slot, scheme }, i) => {
       const keys = CONTROL_SCHEMES[scheme];
       const left = keys.left.some(k => this.pressed.has(k));
       const right = keys.right.some(k => this.pressed.has(k));
-      let steer = left === right ? 0 : left ? -1 : 1;
-      let action = keys.action.some(k => this.pressed.has(k));
+      const sources: TronInput[] = [{
+        steer: left === right ? 0 : left ? -1 : 1,
+        action: keys.action.some(k => this.pressed.has(k)),
+      }];
       if (slot === this.touchSlot && this.touch) {
-        const touchSteer = this.touch.getSteer(this.touchHeading?.() ?? null);
-        if (steer === 0) steer = touchSteer;
-        action = action || this.touch.getAction();
+        sources.push({ steer: this.touch.getSteer(this.touchHeading?.() ?? null), action: this.touch.getAction() });
       }
-      inputs.set(slot, { steer, action });
-    }
+      for (const pad of padsOf(i, this.bindings.length, pads)) sources.push(padInput(pad));
+      inputs.set(slot, mergeInputs(sources));
+    });
     return inputs;
+  }
+
+  /** How the pad of a player is called on screen (`pad 2`), null if they have none now. */
+  padLabel(slot: SlotIndex): string | null {
+    const i = this.bindings.findIndex(b => b.slot === slot);
+    return i < 0 ? null : padLabel(i, this.bindings.length, readPads().length);
+  }
+
+  /** Shake the pad of a player, where the pad and the browser can. */
+  rumble(slot: SlotIndex, ms = 250): void {
+    const i = this.bindings.findIndex(b => b.slot === slot);
+    if (i < 0) return;
+    for (const pad of padsOf(i, this.bindings.length, readPads())) {
+      pad.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: 0.8, weakMagnitude: 0.5 })
+        ?.catch(() => { /* No motor after all */ });
+    }
   }
 
   /**

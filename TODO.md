@@ -48,7 +48,11 @@ a real device
       crossing harmless, or take the short way through the edge
 - [ ] Match length setting
 - [ ] Keep scores across "back to lobby" (optional setting)
-- [ ] Gamepad support
+- [ ] **Gamepads with real pads** (`design/gamepad.md`; checked with fake pads in headless
+      Chrome): feel of the dead zone (0.25) and of the stick curve, rumble, a PlayStation
+      and a Switch pad, Safari and Firefox
+- [ ] Gamepads in the menus: start a local game, pick levels and ready up in the lobby
+      without touching the keyboard
 
 ## Bots
 

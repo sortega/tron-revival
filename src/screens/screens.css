@@ -111,6 +111,7 @@
 .setup-seat { padding: 0.6rem; }
 .setup-mode { margin-top: 1rem; }
 .setup-seat-detail { flex: 1; min-width: 0; color: #888; font-size: 0.85rem; }
+.setup-pads { margin-top: 0.5rem; color: #888; font-size: 0.8rem; }
 .setup-start { margin-top: 1.25rem; margin-bottom: 0.5rem; }
 
 /* ---------- Network lobby ---------- */
