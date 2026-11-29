@@ -124,14 +124,15 @@ Controls are relative: turn left, turn right, action (ready / fire).
 | Scheme | Left | Right | Action | Notes |
 |--------|------|-------|--------|-------|
 | `solo` | ← or A | → or D | Space, ↑ or W | Only human on this machine (network games, 1 human + bots) |
-| `arrows` | ← | → | ↑ | |
+| `arrows` | ← | → | ↑ or Space | The first of several humans; Space stays theirs, as in `solo` |
 | `wasd` | A | D | W | |
 | `ijkl` | J | L | I | |
 | `numpad` | Numpad 4 | Numpad 6 | Numpad 8 | |
 
 The original bindings (Z/X/Ctrl, Insert, Delete/Enter…) are not reused: Ctrl-combinations
 and navigation keys collide with browser shortcuts. All schemes follow the same shape —
-*left, right, "up" = action* — so they are easy to explain.
+*left, right, "up" = action* — so they are easy to explain. Space is an extra action key for
+whoever has the arrows.
 
 On touch devices the on-screen steering ([touch-controls.md](./touch-controls.md)) and the
 action button drive the first local human. A local game on
@@ -152,7 +153,7 @@ this machine** (control type `local`; nothing for bots, remote players or specta
   radius breathing between 12 and 18 px), with a white arrowhead on the side it will
   drive off to;
 - `YOU`, or the nickname when several people play on this machine;
-- on the desktop layout only, the keys of that player's scheme (`← →` / `↑`, or the two
+- on the desktop layout only, the keys of that player's scheme (`← →` / `↑ or Space`, or the two
   lines of the solo scheme). The phone layout has its controls on screen already;
 - `PAD N` if a gamepad drives that player.
 

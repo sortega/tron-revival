@@ -16,7 +16,7 @@ export const CONTROL_SCHEMES: Record<ControlScheme, SchemeKeys> = {
     right: ['ArrowRight', 'KeyD'],
     action: ['Space', 'ArrowUp', 'KeyW'],
   },
-  arrows: { label: '← → · ↑', left: ['ArrowLeft'], right: ['ArrowRight'], action: ['ArrowUp'] },
+  arrows: { label: '← → · ↑ or Space', left: ['ArrowLeft'], right: ['ArrowRight'], action: ['ArrowUp', 'Space'] },
   wasd: { label: 'A D · W', left: ['KeyA'], right: ['KeyD'], action: ['KeyW'] },
   ijkl: { label: 'J L · I', left: ['KeyJ'], right: ['KeyL'], action: ['KeyI'] },
   numpad: { label: 'Num4 Num6 · Num8', left: ['Numpad4'], right: ['Numpad6'], action: ['Numpad8'] },
