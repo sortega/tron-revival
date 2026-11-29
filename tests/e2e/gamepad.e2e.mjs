@@ -59,11 +59,10 @@ try {
   await pads({ down: [9] }, idle);
   await page.waitForSelector('.pad-chip.pad-active', { timeout: 2000 });
   const lit = await page.$$eval('.pad-chip.pad-active', els => els.map(el => el.dataset.pad).join());
-  const blinks = await page.$eval('.pad-chip.pad-active', el => window.getComputedStyle(el).animationName);
-  check('the chip of a pad blinks while it is pressed', lit === '1' && blinks === 'pad-blink', `pads ${lit}, ${blinks}`);
+  check('the chip of a pad is lit while it is pressed', lit === '1', `pads ${lit}`);
   await pads(idle, idle);
-  await page.waitForSelector('.pad-chip.pad-active', { state: 'detached', timeout: 2000 });
-  check('and stops soon after', true);
+  await sleep(150);
+  check('and not after', await page.locator('.pad-chip.pad-active').count() === 0);
 
   // Swap the two pads by dragging; give one to nobody; click moves it on
   const rows = page.locator('.setup-seat');

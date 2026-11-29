@@ -94,9 +94,8 @@ leaves its player with the keys and moves no other pad.
   that take the pad are outlined.
 - **Click or tap** a chip (touch screens have no drag and drop): it moves to the next
   human, after the last one to the tray, and round again.
-- **Which pad is which**: a chip blinks (green, about three times a second) while any
-  button of its pad is held or its stick is pushed, and for 0.7 s after, so that a tap
-  is seen. The tooltip is the name the pad gives itself.
+- **Which pad is which**: a chip is lit (green) exactly while any button of its pad is
+  held or its stick is pushed. The tooltip is the name the pad gives itself.
 - The choices are remembered with the rest of the set-up (`localStorage`), by pad number.
   They are passed to the game as `GameConfig.padChoices`.
 
@@ -131,6 +130,6 @@ leaves its player with the keys and moves no other pad.
 - Browser test (`tests/e2e/gamepad.e2e.mjs`, a fake `navigator.getGamepads`): in a
   two-human local game each pad readies and turns its own player and not the other, half
   stick turns slower than full stick, the set-up and the game name the pads; dragging a
-  chip to the other player, and clicking it, changes who the pad steers; a chip blinks
-  while its pad is pressed, and stops after.
+  chip to the other player, and clicking it, changes who the pad steers; a chip is lit
+  only while its pad is pressed.
 - By hand with a real pad: feel of the dead zone and of the curve, rumble.

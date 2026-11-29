@@ -120,11 +120,7 @@
   cursor: grab; user-select: none; -webkit-user-select: none; touch-action: manipulation;
 }
 .pad-chip:hover { border-color: #08f; }
-.pad-chip.pad-active { animation: pad-blink 0.3s steps(1) infinite; }
-@keyframes pad-blink {
-  0%, 100% { color: #000; background: #0f8; border-color: #0f8; box-shadow: 0 0 8px #0f8; }
-  50% { color: #ddd; background: #1a1a1a; border-color: #555; box-shadow: none; }
-}
+.pad-chip.pad-active { color: #000; background: #0f8; border-color: #0f8; box-shadow: 0 0 8px #0f8; }
 .pad-dragging [data-pad-drop] { border: 1px dashed #08f; }
 .pad-dragging [data-pad-drop].pad-over { background: #112; border-style: solid; }
 .setup-start { margin-top: 1.25rem; margin-bottom: 0.5rem; }

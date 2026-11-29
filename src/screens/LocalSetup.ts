@@ -37,9 +37,6 @@ function loadSetup(): LocalSetupState {
   return defaultLocalSetup();
 }
 
-// A chip keeps blinking this long after the last press, so that a tap is seen
-const PAD_BLINK_MS = 700;
-
 function loadPadChoices(raw: unknown): Record<number, SlotIndex | null> {
   const pads: Record<number, SlotIndex | null> = {};
   if (raw && typeof raw === 'object') {
@@ -59,8 +56,6 @@ export class LocalSetup implements Screen {
   private padKey = '';
   private padTimer: ReturnType<typeof setInterval> | null = null;
   private draggingPad = false;
-  // When each pad was last pressed: its chip blinks a little longer than the press
-  private readonly padPressedAt = new Map<number, number>();
 
   constructor(private container: HTMLElement, private screenManager: ScreenManager) {}
 
@@ -155,7 +150,7 @@ export class LocalSetup implements Screen {
 
     this.bindPads(humans, padsBySlot);
 
-    this.padTimer ??= setInterval(() => this.pollPads(), 100);
+    this.padTimer ??= setInterval(() => this.pollPads(), 33);
   }
 
   // Drag a pad's chip onto a human or onto the tray (nobody); a click moves it on to the
@@ -203,7 +198,7 @@ export class LocalSetup implements Screen {
   }
 
   // Pads came or went: draw again (not while a list is open or a chip is dragged, which
-  // that would break). Otherwise blink the chips of the pads being pressed
+  // that would break). Otherwise light the chips of the pads being pressed
   private pollPads(): void {
     const pads = readPads();
     if (pads.map(p => p.index).join() !== this.padKey) {
@@ -212,9 +207,7 @@ export class LocalSetup implements Screen {
     }
     for (const pad of pads) {
       const input = padInput(pad);
-      const now = performance.now();
-      if (input.steer !== 0 || input.action || pad.buttons.some(b => b.pressed)) this.padPressedAt.set(pad.index, now);
-      const active = now - (this.padPressedAt.get(pad.index) ?? -Infinity) < PAD_BLINK_MS;
+      const active = input.steer !== 0 || input.action || pad.buttons.some(b => b.pressed);
       this.container.querySelector(`.pad-chip[data-pad="${pad.index}"]`)?.classList.toggle('pad-active', active);
     }
   }
