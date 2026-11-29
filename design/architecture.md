@@ -12,6 +12,7 @@ High-level architecture of the web revival of Teratron. Detailed designs:
 - [spectators.md](./spectators.md) — watching a game, the join code on the game screen, joining from the next round
 - [touch-controls.md](./touch-controls.md) — steering on phones
 - [gamepad.md](./gamepad.md) — game controllers
+- [haptics.md](./haptics.md) — pads and phones that shake
 - [screen-layout.md](./screen-layout.md) — menu, local set-up and lobby on a desktop and on a
   phone held either way
 - [display-layer.md](./display-layer.md) — the display bitmap, kept apart from the collision

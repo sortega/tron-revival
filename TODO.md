@@ -52,6 +52,9 @@ a real device
       Chrome): feel of the dead zone (0.25) and of the stick curve, rumble, dragging
       the pad chips in the local set-up, a PlayStation
       and a Switch pad, Safari and Firefox
+- [ ] **Haptics on real devices** (`design/haptics.md`; the bomb shake is only unit-tested):
+      a bomb going off near a real pad and near an Android phone — reach (200 px),
+      strength and length
 - [ ] Gamepads in the menus: start a local game, pick levels and ready up in the lobby
       without touching the keyboard
 

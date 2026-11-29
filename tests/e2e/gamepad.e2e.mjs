@@ -152,6 +152,41 @@ try {
   const rumbles = await page.evaluate(() => window.__rumbles);
   check('a death shakes the pad of who died', !v.players[0].alive && rumbles.includes(2) && (v.players[1].alive ? !rumbles.includes(1) : true), `rumbles on pads ${JSON.stringify(rumbles)}`);
 
+  // A phone (design/haptics.md): the death of the player with the on-screen controls
+  // makes the phone vibrate, as well as their pad
+  const phone = await (await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })).newPage();
+  phone.on('pageerror', e => errors.push(e.message));
+  await phone.addInitScript(() => {
+    localStorage.setItem('teratron-local-setup', JSON.stringify({ slots: ['human', 'ai-easy', 'off', 'off'], gameMode: 'ffa', levelMode: 'blank' }));
+    window.__pad = { x: 0, down: [] };
+    window.__shakes = [];
+    window.navigator.vibrate = (ms) => { window.__shakes.push(`phone ${ms}`); return true; };
+    window.navigator.getGamepads = () => [{
+      index: 0, connected: true, mapping: 'standard', id: 'Fake pad', axes: [window.__pad.x, 0, 0, 0],
+      buttons: Array.from({ length: 17 }, (_, b) => ({ pressed: window.__pad.down.includes(b), value: 0 })),
+      vibrationActuator: { playEffect: (_, o) => { window.__shakes.push(`pad ${o.duration} ${o.strongMagnitude}`); return Promise.resolve('complete'); } },
+    }];
+  });
+  await phone.goto(baseUrl);
+  await phone.tap('#localGameBtn');
+  await phone.tap('#startBtn');
+  await phone.waitForFunction(() => window.__teratron?.view());
+  const mine = () => phone.evaluate(() => {
+    const v = window.__teratron.view();
+    return { phase: v.round.phase, alive: v.round.players[0].alive };
+  });
+  let died = false;
+  for (let i = 0; i < 400 && !died; i++) {
+    const m = await mine();
+    // Action until the round starts, then full lock into the own trail
+    await phone.evaluate((pad) => { window.__pad = pad; }, m.phase === 'playing' ? { x: 1, down: [] } : { x: 0, down: i % 4 < 2 ? [0] : [] });
+    died = await phone.evaluate(() => window.__shakes.length > 0);
+    await sleep(50);
+  }
+  await sleep(100);
+  const shakes = await phone.evaluate(() => window.__shakes);
+  check('on a phone a death shakes the phone and the pad, once', died && [...shakes].sort().join() === 'pad 250 1,phone 250', JSON.stringify(shakes));
+
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (err) {
   check('completed without exceptions', false, String(err).split('\n')[0]);

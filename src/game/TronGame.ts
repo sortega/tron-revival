@@ -2,7 +2,7 @@
 // All game logic lives behind the GameSession it is given.
 
 import type { GameScreenOptions, Screen, ScreenManager } from '../screens/ScreenManager';
-import type { GameConfig, TronGameStateData, TronInput, SoundEvent, RoundPhase } from '../types/game';
+import type { GameConfig, TronGameStateData, TronInput, TronRoundState, SoundEvent, RoundPhase } from '../types/game';
 import type { SlotIndex } from '../types/lobby';
 import { LEVELS } from '../types/game';
 import { SPEED_UP_FACTOR, TICK_RATE } from './constants';
@@ -10,6 +10,7 @@ import { CANVAS_ASPECT, TronRenderer } from './TronRenderer';
 import { InputManager, anyPadAction, isTouchDevice, isIOS } from './input/InputManager';
 import { CONTROL_SCHEMES } from './input/controlSchemes';
 import type { InputBinding } from './input/InputManager';
+import { BlastWatcher, blastStrength } from './haptics';
 import { getSoundManager, type SoundName } from './SoundManager';
 import { Ticker } from './Ticker';
 import type { GameSession } from './session/GameSession';
@@ -45,6 +46,7 @@ export class TronGame implements Screen {
 
   // Speeding up when only bots are left (design/local-and-ai.md): while action is held,
   // from a press that began during the offer
+  private readonly blasts = new BlastWatcher();
   private actionWasPressed = false;
   private speedingUp = false;
   private watcherHolds = false;   // Space or the arena, for a user without a player here
@@ -885,6 +887,19 @@ export class TronGame implements Screen {
     }
   }
 
+  // A bomb that has just gone off shakes the living players of this machine within its
+  // reach (design/haptics.md)
+  private feelBlasts(round: TronRoundState): void {
+    for (const blast of this.blasts.update(round.explosions)) {
+      for (const { slot } of this.localBindings()) {
+        const player = round.players.find(p => p.slotIndex === slot);
+        if (!player?.alive) continue;
+        const strength = blastStrength(player.x / 1000, player.y / 1000, blast);
+        if (strength > 0) this.input?.rumble(slot, 400, strength, 60 + 140 * strength);
+      }
+    }
+  }
+
   // What the arena says about speeding up, if anything (design/local-and-ai.md)
   private speedUpHint(speedUp: 'offered' | 'on' | undefined): string | null {
     if (speedUp === 'on') return `▶▶ ×${SPEED_UP_FACTOR}`;
@@ -939,6 +954,7 @@ export class TronGame implements Screen {
     }
 
     this.showTouchAction(view);
+    this.feelBlasts(view.round);
     // The seat buttons depend on whether a round is being played
     if (view.round.phase !== this.roomUiPhase) {
       this.roomUiPhase = view.round.phase;
@@ -1008,7 +1024,7 @@ export class TronGame implements Screen {
         const name = this.config.players.find(p => p.slotIndex === d.slotIndex)?.nickname ?? d.slotIndex;
         console.info(`[game] ${name} died: ${d.cause}${d.by !== undefined ? ` by slot ${d.by}` : ''} at ${d.x},${d.y}`);
         renderer.recordDeath(d.slotIndex, d.cause, d.by);
-        this.input?.rumble(d.slotIndex);
+        this.input?.rumble(d.slotIndex, 250, 1, 250);
       }
     }
     if (state.ridiculousDeathSlots) {

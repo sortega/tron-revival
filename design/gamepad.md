@@ -105,8 +105,8 @@ leaves its player with the keys and moves no other pad.
   lone human, `PAD 1+3` for several) under the keys, when that pad is connected. It is
   shown on touch layouts too, where the keys are not.
 - **Controls hint** below the game: the same, as `· pad N`.
-- **Rumble**: when a player steered on this machine dies, their pad shakes for 250 ms
-  (where the pad and the browser can: `vibrationActuator`, `dual-rumble`).
+- **Rumble**: the pad shakes when its player dies or a bomb goes off nearby
+  ([haptics.md](./haptics.md)).
 
 ## Implementation
 

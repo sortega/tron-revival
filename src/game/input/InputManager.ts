@@ -102,11 +102,22 @@ export class InputManager {
     return padLabel(pads.map(p => p.index), this.bindings.length === 1);
   }
 
-  /** Shake the pads of a player, where the pad and the browser can. */
-  rumble(slot: SlotIndex, ms = 250): void {
+  /**
+   * Shake what the player holds (design/haptics.md): their pads at `strength` (0 to 1),
+   * and the phone for `phoneMs` if the on-screen controls are theirs. Where the device
+   * and the browser can.
+   */
+  rumble(slot: SlotIndex, ms: number, strength: number, phoneMs: number): void {
     for (const pad of this.padsBySlot().get(slot) ?? []) {
-      pad.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: 0.8, weakMagnitude: 0.5 })
+      pad.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strength, weakMagnitude: 0.6 * strength })
         ?.catch(() => { /* No motor after all */ });
+    }
+    if (slot === this.touchSlot && this.touch) {
+      try {
+        navigator.vibrate?.(Math.round(phoneMs));
+      } catch {
+        // Not allowed here
+      }
     }
   }
 
