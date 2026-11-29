@@ -19,6 +19,8 @@ export interface LocalSetupState {
   slots: [LocalSlotKind, LocalSlotKind, LocalSlotKind, LocalSlotKind];
   gameMode: GameMode;
   levelMode: LevelMode;
+  /** Gamepads given by hand to a slot, or to nobody: by `Gamepad.index` (design/gamepad.md) */
+  pads?: Record<number, SlotIndex | null>;
 }
 
 export const SLOTS: SlotIndex[] = [0, 1, 2, 3];
@@ -63,5 +65,5 @@ export function buildLocalConfig(setup: LocalSetupState): GameConfig {
       ...(kind !== 'human' && { bot: kind.slice(3) as BotDifficulty }),
     });
   }
-  return { players, gameMode: setup.gameMode, levelMode: setup.levelMode };
+  return { players, gameMode: setup.gameMode, levelMode: setup.levelMode, ...(setup.pads && { padChoices: setup.pads }) };
 }

@@ -54,44 +54,65 @@ Under *Control Reversal* the simulation negates `steer` as for any other input.
 
 ## Which pad drives which player
 
-Pads are taken in the browser's order (`Gamepad.index`), skipping the disconnected.
+A pad is known by its place in the browser's list (`Gamepad.index`), shown from 1:
+`pad 1`, `pad 2`… The number stays with the pad for as long as it is connected.
+
+**By default** nothing has to be chosen:
 
 | Humans on this machine | Pads |
 |------------------------|------|
 | One (network games, one human + bots) | **Every** connected pad drives them: whichever is picked up works |
-| Several (local game) | The n-th pad drives the n-th human, in slot order. Pads beyond the humans do nothing |
+| Several (local game) | Each pad, in order, goes to the first human (in slot order) who has none yet. Pads beyond the humans are spare and do nothing |
 | None (watching) | Action on any pad counts as "space" for speeding up |
+
+**By hand**, in the local set-up (below), a pad can be given to a particular human, or to
+nobody. A choice holds for that pad; the pads without a choice are dealt as above among
+the humans that got none by choice. A human can hold several pads. A choice for a slot
+that is not human (any more) counts as no choice.
 
 Each human keeps their keyboard scheme, so two people with one pad play pad + keys, and
 four pads make a four-player couch game with nobody at the keyboard. On a touch device the
 on-screen controls still drive the first human; pads add further ones.
 
-Who gets which pad is shown, not chosen: to swap, swap the slots in the set-up (or the pads
-in the hands).
-
 A browser only reveals a pad after a button is pressed on it while the page is in front
-(a privacy rule of the Gamepad API). The order above is therefore usually the order in
+(a privacy rule of the Gamepad API). The numbers are therefore usually the order in
 which people first pressed a button.
+
+A pad that shows up in the middle of a game is dealt by the same rules; unplugging one
+leaves its player with the keys and moves no other pad.
 
 ## What the player sees
 
-- **Local set-up**: under the players, `Gamepads: press a button on a pad to use it` until
-  one shows up, then `Gamepads: N connected`. A human row adds `or pad N` to its keys
-  (`or pad` when there is one human). Updated when pads come and go.
+### Local set-up: pads as icons to drag
+
+- Every connected pad is a chip, `🎮 1`, shown in the row of the human it drives, after
+  the keys. Spare pads sit in a tray under the players (`Spare gamepads:`), which otherwise says
+  `Gamepads: press a button on a pad to use it` (no pads) or `Gamepads: drag a pad onto a
+  player` (all in use).
+- **Drag** a chip onto a human row to give that pad to that player; onto the tray to give
+  it to nobody. Rows of bots and empty slots take no pads. While dragging, the places
+  that take the pad are outlined.
+- **Click or tap** a chip (touch screens have no drag and drop): it moves to the next
+  human, after the last one to the tray, and round again.
+- **Which pad is which**: a chip blinks (green, about three times a second) while any
+  button of its pad is held or its stick is pushed, and for 0.7 s after, so that a tap
+  is seen. The tooltip is the name the pad gives itself.
+- The choices are remembered with the rest of the set-up (`localStorage`), by pad number.
+  They are passed to the game as `GameConfig.padChoices`.
+
+### In the game
+
 - **Countdown sign** ("Finding yourself", local-and-ai.md): a line `PAD N` (`PAD` for a
-  lone human) under the keys, when that pad is connected. It is shown on touch layouts
-  too, where the keys are not.
+  lone human, `PAD 1+3` for several) under the keys, when that pad is connected. It is
+  shown on touch layouts too, where the keys are not.
 - **Controls hint** below the game: the same, as `· pad N`.
 - **Rumble**: when a player steered on this machine dies, their pad shakes for 250 ms
   (where the pad and the browser can: `vibrationActuator`, `dual-rumble`).
 
-Unplugging a pad in the middle of a game leaves the player with the keys; the later pads
-move up one place (the browser frees the index). Plugging it back restores the order.
-
 ## Implementation
 
 - `src/game/input/gamepad.ts` — no DOM: `padInput(pad)` (mapping and curve),
-  `padsOf(humanIndex, humanCount, pads)` (who gets which), `padLabel(...)`.
+  `assignPads(humans, pads, choices)` (who gets which), `padLabel(...)`.
 - `InputManager` polls `navigator.getGamepads()` on every `getInputs()` (once per tick; the
   API has no events for buttons) and merges: keys win for steering when they turn, action
   is the OR of all sources. A missing or forbidden API (insecure context, permissions
@@ -106,8 +127,10 @@ move up one place (the browser frees the index). Plugging it back restores the o
 - Unit tests (`tests/gamepad.test.ts`) with fake pads: dead zone, curve and full lock;
   d-pad and shoulders; both sides = straight; digital wins over the stick; face buttons
   and triggers; the fallback for non-standard pads; pad assignment for one, several and no
-  humans, with gaps in the list.
+  humans, with gaps in the list, with choices (a player, nobody, a slot that is not human).
 - Browser test (`tests/e2e/gamepad.e2e.mjs`, a fake `navigator.getGamepads`): in a
   two-human local game each pad readies and turns its own player and not the other, half
-  stick turns slower than full stick, the set-up and the countdown name the pads.
+  stick turns slower than full stick, the set-up and the game name the pads; dragging a
+  chip to the other player, and clicking it, changes who the pad steers; a chip blinks
+  while its pad is pressed, and stops after.
 - By hand with a real pad: feel of the dead zone and of the curve, rumble.

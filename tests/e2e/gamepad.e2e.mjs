@@ -1,6 +1,6 @@
 // End-to-end check of gamepads (design/gamepad.md) in a headless Chrome, with a fake
-// `navigator.getGamepads`: in a two-human local game each pad readies and turns its own
-// player, the stick is proportional, the set-up and the game name the pads, a death shakes
+// `navigator.getGamepads`: in a two-human local game pads are given to players by dragging
+// their chips in the set-up, each pad readies and turns its own player, the stick is proportional, the set-up and the game name the pads, a death shakes
 // the pad.
 //
 //   npm run test:e2e:gamepad
@@ -41,21 +41,50 @@ try {
     });
   });
   /** Set the pads; the first is at index 1, as when a pad was unplugged before. */
-  const pads = (...list) => page.evaluate((l) => { window.__pads = [null, ...l]; }, list);
+  let pads = (...list) => page.evaluate((l) => { window.__pads = [null, ...l]; }, list);
   const idle = {};
 
   await page.goto(baseUrl);
   await page.click('#localGameBtn');
   check('set-up asks for a button press without pads', (await page.textContent('#padHint')).includes('press a button'));
   await pads(idle, idle);
-  await page.waitForFunction(() => document.getElementById('padHint')?.textContent.includes('2 connected'), null, { timeout: 3000 });
-  const details = await page.$$eval('.setup-seat-detail', els => els.map(el => el.textContent));
-  check('set-up names the pad of each human', details[0].includes('or pad 1') && details[2].includes('or pad 2') && !details[1].includes('pad'), JSON.stringify(details));
+  await page.waitForSelector('.pad-chip', { timeout: 3000 });
+  /** The pad chips in each of the four rows, and in the tray. */
+  const chips = () => page.evaluate(() => {
+    const texts = (el) => [...el.querySelectorAll('.pad-chip')].map(c => c.textContent.replace(/\D/g, '')).join('+');
+    return [...[...document.querySelectorAll('.setup-seat')].map(texts), texts(document.getElementById('padHint'))].join(' | ');
+  });
+  check('each human gets a pad, in order, as a chip', await chips() === '2 |  | 3 |  | ', await chips());
 
+  await pads({ down: [9] }, idle);
+  await page.waitForSelector('.pad-chip.pad-active', { timeout: 2000 });
+  const lit = await page.$$eval('.pad-chip.pad-active', els => els.map(el => el.dataset.pad).join());
+  const blinks = await page.$eval('.pad-chip.pad-active', el => window.getComputedStyle(el).animationName);
+  check('the chip of a pad blinks while it is pressed', lit === '1' && blinks === 'pad-blink', `pads ${lit}, ${blinks}`);
+  await pads(idle, idle);
+  await page.waitForSelector('.pad-chip.pad-active', { state: 'detached', timeout: 2000 });
+  check('and stops soon after', true);
+
+  // Swap the two pads by dragging; give one to nobody; click moves it on
+  const rows = page.locator('.setup-seat');
+  await page.locator('.pad-chip[data-pad="1"]').dragTo(rows.nth(2));
+  check('dragging a pad onto the other human gives it to them', await chips() === '3 |  | 2 |  | ', await chips());
+  await page.locator('.pad-chip[data-pad="2"]').dragTo(page.locator('#padHint'));
+  check('dragging a pad onto the tray gives it to nobody', await chips() === ' |  | 2 |  | 3', await chips());
+  await page.locator('.pad-chip[data-pad="1"]').dragTo(rows.nth(1));
+  check('a bot row takes no pad', await chips() === ' |  | 2 |  | 3', await chips());
+  await page.click('.pad-chip[data-pad="2"]');
+  check('a click moves a spare pad to the first human', await chips() === '3 |  | 2 |  | ', await chips());
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('teratron-local-setup')).pads);
+  check('the choices are remembered', stored[1] === 2 && stored[2] === 0, JSON.stringify(stored));
+
+  // From here on the first human (slot 0) has the second fake pad, and the other the first
   await page.click('#startBtn');
   await page.waitForFunction(() => window.__teratron?.view());
   const hint = await page.textContent('#controlsHint');
-  check('controls hint names the pads', hint.includes('pad 1') && hint.includes('pad 2'), hint);
+  check('controls hint names the pads', /Red:.*pad 3.*Blue:.*pad 2/.test(hint), hint);
+  const fake = pads;
+  pads = (first, second) => fake(second, first);
 
   const view = () => page.evaluate(() => {
     const v = window.__teratron.view();
@@ -111,7 +140,7 @@ try {
   t = await turn(idle, { down: [5] });
   check('right shoulder turns right', t[0] === 0 && t[1] > 60 && t[1] < 110, show(t));
 
-  // Run the first human into its own trail: its pad (index 1) shakes, the other does not
+  // Run the first human into its own trail: its pad (index 2) shakes, the other does not
   await playing();
   await page.evaluate(() => { window.__rumbles = []; });
   await pads({ x: 1 }, idle);
@@ -122,7 +151,7 @@ try {
   }
   await pads(idle, idle);
   const rumbles = await page.evaluate(() => window.__rumbles);
-  check('a death shakes the pad of who died', !v.players[0].alive && rumbles.includes(1) && (v.players[1].alive ? !rumbles.includes(2) : true), `rumbles on pads ${JSON.stringify(rumbles)}`);
+  check('a death shakes the pad of who died', !v.players[0].alive && rumbles.includes(2) && (v.players[1].alive ? !rumbles.includes(1) : true), `rumbles on pads ${JSON.stringify(rumbles)}`);
 
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (err) {

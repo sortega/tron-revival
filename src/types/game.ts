@@ -52,6 +52,8 @@ export interface GameConfig {
   players: GamePlayer[];
   gameMode: GameMode;
   levelMode: LevelMode;
+  /** Gamepads given by hand to a slot of this machine, or to nobody (design/gamepad.md) */
+  padChoices?: Record<number, SlotIndex | null>;
 }
 
 // === Tron Game Types ===

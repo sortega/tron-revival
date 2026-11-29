@@ -49,7 +49,8 @@ a real device
 - [ ] Match length setting
 - [ ] Keep scores across "back to lobby" (optional setting)
 - [ ] **Gamepads with real pads** (`design/gamepad.md`; checked with fake pads in headless
-      Chrome): feel of the dead zone (0.25) and of the stick curve, rumble, a PlayStation
+      Chrome): feel of the dead zone (0.25) and of the stick curve, rumble, dragging
+      the pad chips in the local set-up, a PlayStation
       and a Switch pad, Safari and Firefox
 - [ ] Gamepads in the menus: start a local game, pick levels and ready up in the lobby
       without touching the keyboard

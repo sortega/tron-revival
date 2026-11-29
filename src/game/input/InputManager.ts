@@ -4,7 +4,8 @@ import type { SlotIndex } from '../../types/lobby';
 import type { ControlScheme, TronInput } from '../../types/game';
 
 import { CONTROL_SCHEMES } from './controlSchemes';
-import { connectedPads, mergeInputs, padInput, padLabel, padsOf } from './gamepad';
+import { assignPads, connectedPads, mergeInputs, padInput, padLabel } from './gamepad';
+import type { PadChoices } from './gamepad';
 import { TouchControls } from './TouchControls';
 
 /** The connected gamepads, in the browser's order (design/gamepad.md). */
@@ -51,7 +52,8 @@ export class InputManager {
   private touch: TouchControls | null = null;
   private touchHeading: (() => number | null) | null = null;
 
-  constructor(bindings: InputBinding[]) {
+  /** `padChoices`: pads given by hand to a player or to nobody (design/gamepad.md). */
+  constructor(bindings: InputBinding[], private readonly padChoices: PadChoices = {}) {
     this.bindings = bindings;
     for (const { scheme } of bindings) {
       const keys = CONTROL_SCHEMES[scheme];
@@ -65,8 +67,8 @@ export class InputManager {
   /** Current input of every local human player. */
   getInputs(): Map<SlotIndex, TronInput> {
     const inputs = new Map<SlotIndex, TronInput>();
-    const pads = readPads();
-    this.bindings.forEach(({ slot, scheme }, i) => {
+    const pads = this.padsBySlot();
+    for (const { slot, scheme } of this.bindings) {
       const keys = CONTROL_SCHEMES[scheme];
       const left = keys.left.some(k => this.pressed.has(k));
       const right = keys.right.some(k => this.pressed.has(k));
@@ -77,23 +79,32 @@ export class InputManager {
       if (slot === this.touchSlot && this.touch) {
         sources.push({ steer: this.touch.getSteer(this.touchHeading?.() ?? null), action: this.touch.getAction() });
       }
-      for (const pad of padsOf(i, this.bindings.length, pads)) sources.push(padInput(pad));
+      for (const pad of pads.get(slot) ?? []) sources.push(padInput(pad));
       inputs.set(slot, mergeInputs(sources));
-    });
+    }
     return inputs;
   }
 
-  /** How the pad of a player is called on screen (`pad 2`), null if they have none now. */
-  padLabel(slot: SlotIndex): string | null {
-    const i = this.bindings.findIndex(b => b.slot === slot);
-    return i < 0 ? null : padLabel(i, this.bindings.length, readPads().length);
+  // The connected pads of each player here
+  private padsBySlot(): Map<SlotIndex, Gamepad[]> {
+    const pads = readPads();
+    const bySlot = assignPads(this.bindings.map(b => b.slot), pads.map(p => p.index), this.padChoices);
+    const result = new Map<SlotIndex, Gamepad[]>();
+    for (const [slot, indices] of bySlot) {
+      result.set(slot as SlotIndex, pads.filter(p => indices.includes(p.index)));
+    }
+    return result;
   }
 
-  /** Shake the pad of a player, where the pad and the browser can. */
+  /** How the pads of a player are called on screen (`pad 2`), null if they have none now. */
+  padLabel(slot: SlotIndex): string | null {
+    const pads = this.padsBySlot().get(slot) ?? [];
+    return padLabel(pads.map(p => p.index), this.bindings.length === 1);
+  }
+
+  /** Shake the pads of a player, where the pad and the browser can. */
   rumble(slot: SlotIndex, ms = 250): void {
-    const i = this.bindings.findIndex(b => b.slot === slot);
-    if (i < 0) return;
-    for (const pad of padsOf(i, this.bindings.length, readPads())) {
+    for (const pad of this.padsBySlot().get(slot) ?? []) {
       pad.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: 0.8, weakMagnitude: 0.5 })
         ?.catch(() => { /* No motor after all */ });
     }

@@ -51,14 +51,30 @@ export function connectedPads<T extends PadLike>(pads: readonly (T | null)[]): T
   return pads.filter((p): p is T => p !== null && p.connected).sort((a, b) => a.index - b.index);
 }
 
+/** Pads given by hand to a player (slot), or to nobody (null), by `Gamepad.index`. */
+export type PadChoices = Readonly<Record<number, number | null>>;
+
 /**
- * The pads that drive the `humanIndex`-th of `humanCount` humans on this machine: all of
- * them for a lone human, the n-th for the n-th otherwise. `pads` as from `connectedPads`.
+ * Which pads drive which human on this machine: slot → pad indices, with an entry for
+ * every human. A choice for a human holds; the other pads all go to a lone human, or each
+ * to the first of several humans that has none yet. Pads in no list are spare.
  */
-export function padsOf<T extends PadLike>(humanIndex: number, humanCount: number, pads: readonly T[]): T[] {
-  if (humanCount === 1) return [...pads];
-  const pad = pads[humanIndex];
-  return pad ? [pad] : [];
+export function assignPads(humans: readonly number[], pads: readonly number[], choices: PadChoices = {}): Map<number, number[]> {
+  const bySlot = new Map<number, number[]>(humans.map(slot => [slot, []]));
+  const rest: number[] = [];
+  for (const pad of pads) {
+    const choice = choices[pad];
+    if (choice === null) continue;
+    const list = choice === undefined ? undefined : bySlot.get(choice);
+    if (list) list.push(pad);
+    else rest.push(pad);
+  }
+  for (const pad of rest) {
+    const slot = humans.length === 1 ? humans[0] : humans.find(h => bySlot.get(h)!.length === 0);
+    if (slot !== undefined) bySlot.get(slot)!.push(pad);
+  }
+  for (const list of bySlot.values()) list.sort((x, y) => x - y);
+  return bySlot;
 }
 
 /** Several sources for one player: a digital-or-first steer that turns, any action. */
@@ -72,8 +88,8 @@ export function mergeInputs(inputs: readonly TronInput[]): TronInput {
   return { steer, action };
 }
 
-/** How the pad of a human is called on screen: `pad 2`, or `pad` for a lone human; null without one. */
-export function padLabel(humanIndex: number, humanCount: number, padCount: number): string | null {
-  if (humanCount === 1) return padCount > 0 ? 'pad' : null;
-  return humanIndex < padCount ? `pad ${humanIndex + 1}` : null;
+/** How the pads of a human are called on screen: `pad 2`, `pad 1+3`, or `pad` for a lone human; null without one. */
+export function padLabel(pads: readonly number[], lone: boolean): string | null {
+  if (pads.length === 0) return null;
+  return lone ? 'pad' : `pad ${pads.map(i => i + 1).join('+')}`;
 }

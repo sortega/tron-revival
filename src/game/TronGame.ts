@@ -322,7 +322,7 @@ export class TronGame implements Screen {
   private setupInput(): void {
     this.input?.cleanup();
     const bindings = this.localBindings();
-    this.input = new InputManager(bindings);
+    this.input = new InputManager(bindings, this.config.padChoices);
 
     const steerZone = document.getElementById('steerZone');
     const actionZone = document.getElementById('actionZone');

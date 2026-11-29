@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { connectedPads, mergeInputs, padInput, padLabel, padsOf, stickSteer } from '../src/game/input/gamepad';
+import { assignPads, connectedPads, mergeInputs, padInput, padLabel, stickSteer } from '../src/game/input/gamepad';
 import type { PadLike } from '../src/game/input/gamepad';
 
 /** A fake pad: stick position, pressed buttons, analog values of buttons. */
@@ -66,17 +66,34 @@ describe('gamepad assignment', () => {
     expect(connectedPads([])).toEqual([]);
   });
 
+  const deal = (...args: Parameters<typeof assignPads>): [number, number[]][] => [...assignPads(...args)];
+
   it('gives every pad to a lone human', () => {
-    expect(padsOf(0, 1, [a, b])).toEqual([a, b]);
-    expect(padLabel(0, 1, 2)).toBe('pad');
-    expect(padLabel(0, 1, 0)).toBeNull();
+    expect(deal([2], [0, 3])).toEqual([[2, [0, 3]]]);
+    expect(padLabel([0, 3], true)).toBe('pad');
+    expect(padLabel([], true)).toBeNull();
   });
 
-  it('gives the n-th pad to the n-th of several humans', () => {
-    expect(padsOf(0, 3, [a, b])).toEqual([a]);
-    expect(padsOf(1, 3, [a, b])).toEqual([b]);
-    expect(padsOf(2, 3, [a, b])).toEqual([]);
-    expect([0, 1, 2].map(i => padLabel(i, 3, 2))).toEqual(['pad 1', 'pad 2', null]);
+  it('deals the pads in order to the humans without one', () => {
+    expect(deal([0, 2, 3], [1, 4])).toEqual([[0, [1]], [2, [4]], [3, []]]);
+    expect(deal([0, 2], [0, 1, 2])).toEqual([[0, [0]], [2, [1]]]); // Pad 2 is spare
+    expect(deal([], [0])).toEqual([]);
+    expect([[1], [0, 2], []].map(pads => padLabel(pads, false))).toEqual(['pad 2', 'pad 1+3', null]);
+  });
+
+  it('keeps a pad with the human it was given to, and deals the rest around it', () => {
+    expect(deal([0, 2], [0, 1], { 0: 2 })).toEqual([[0, [1]], [2, [0]]]);
+    expect(deal([0, 2], [0, 1], { 0: 2, 1: 2 })).toEqual([[0, []], [2, [0, 1]]]);
+    expect(deal([0, 2, 3], [0, 1, 2], { 2: 0 })).toEqual([[0, [2]], [2, [0]], [3, [1]]]);
+  });
+
+  it('leaves a pad given to nobody alone, even with a lone human', () => {
+    expect(deal([0, 2], [0, 1], { 0: null })).toEqual([[0, [1]], [2, []]]);
+    expect(deal([1], [0, 1], { 1: null })).toEqual([[1, [0]]]);
+  });
+
+  it('takes a choice for a slot that is not human as no choice', () => {
+    expect(deal([0, 2], [0, 1], { 0: 1, 1: 3 })).toEqual([[0, [0]], [2, [1]]]);
   });
 
   it('merges sources: the first that turns steers, any action counts', () => {

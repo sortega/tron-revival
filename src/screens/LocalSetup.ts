@@ -6,8 +6,10 @@ import { getSlotColor } from '../types/lobby';
 import { normalizeLevelMode } from '../game/levelMode';
 import { bindLevelPicker, levelPickerHtml } from './levelPicker';
 import { CONTROL_SCHEMES } from '../game/input/controlSchemes';
-import { padLabel } from '../game/input/gamepad';
+import { assignPads, padInput } from '../game/input/gamepad';
 import { readPads } from '../game/input/InputManager';
+import { escapeHtml } from '../util/html';
+import type { SlotIndex } from '../types/lobby';
 import { SLOTS, SLOT_KINDS, assignSchemes, buildLocalConfig, canStartLocal, defaultLocalSetup } from '../game/localSetup';
 import type { LocalSetupState, LocalSlotKind } from '../game/localSetup';
 import { createHostSession } from '../game/session/WorkerHostSession';
@@ -25,6 +27,7 @@ function loadSetup(): LocalSetupState {
           slots: parsed.slots,
           gameMode: parsed.gameMode === 'team' ? 'team' : 'ffa',
           levelMode: normalizeLevelMode(parsed.levelMode),
+          pads: loadPadChoices(parsed.pads),
         };
       }
     }
@@ -34,11 +37,30 @@ function loadSetup(): LocalSetupState {
   return defaultLocalSetup();
 }
 
+// A chip keeps blinking this long after the last press, so that a tap is seen
+const PAD_BLINK_MS = 700;
+
+function loadPadChoices(raw: unknown): Record<number, SlotIndex | null> {
+  const pads: Record<number, SlotIndex | null> = {};
+  if (raw && typeof raw === 'object') {
+    for (const [key, value] of Object.entries(raw)) {
+      const pad = Number(key);
+      if (!Number.isInteger(pad) || pad < 0) continue;
+      if (value === null || SLOTS.includes(value as SlotIndex)) pads[pad] = value as SlotIndex | null;
+    }
+  }
+  return pads;
+}
+
 export class LocalSetup implements Screen {
   private setup: LocalSetupState = loadSetup();
-  // Gamepads on screen now; polled, because not every browser fires the events reliably
-  private padCount = 0;
+  // Gamepads on screen now (their indices); polled, because not every browser fires the
+  // events reliably, and to light up the chip of a pad that is being pressed
+  private padKey = '';
   private padTimer: ReturnType<typeof setInterval> | null = null;
+  private draggingPad = false;
+  // When each pad was last pressed: its chip blinks a little longer than the press
+  private readonly padPressedAt = new Map<number, number>();
 
   constructor(private container: HTMLElement, private screenManager: ScreenManager) {}
 
@@ -47,19 +69,28 @@ export class LocalSetup implements Screen {
     const schemes = assignSchemes(setup.slots);
     const canStart = canStartLocal(setup);
 
-    // Gamepads (design/gamepad.md): the n-th pad for the n-th human
-    const padCount = readPads().length;
-    this.padCount = padCount;
+    // Gamepads (design/gamepad.md): a chip per pad, in the row of the human it drives
+    const pads = readPads();
+    this.padKey = pads.map(p => p.index).join();
     const humans = SLOTS.filter(slot => setup.slots[slot] === 'human');
+    const padsBySlot = assignPads(humans, pads.map(p => p.index), setup.pads);
+    const chip = (index: number): string => {
+      const id = pads.find(p => p.index === index)?.id ?? '';
+      return `<span class="pad-chip" draggable="true" data-pad="${index}" title="${escapeHtml(id)}">🎮 ${index + 1}</span>`;
+    };
+    const used = new Set([...padsBySlot.values()].flat());
+    const spare = pads.map(p => p.index).filter(index => !used.has(index));
+    const padHint = pads.length === 0 ? 'Gamepads: press a button on a pad to use it'
+      : spare.length > 0 ? 'Spare gamepads:' : 'Gamepads: drag a pad onto a player';
 
     const rows = SLOTS.map(slot => {
       const kind = setup.slots[slot]!;
       const color = getSlotColor(setup.gameMode, slot);
       const scheme = schemes.get(slot);
-      const pad = kind === 'human' ? padLabel(humans.indexOf(slot), humans.length, padCount) : null;
-      const detail = kind === 'human' && scheme ? `${CONTROL_SCHEMES[scheme].label}${pad ? ` · or ${pad}` : ''}` : '';
+      const chips = (padsBySlot.get(slot) ?? []).map(chip).join('');
+      const detail = kind === 'human' && scheme ? `${CONTROL_SCHEMES[scheme].label} ${chips}` : '';
       return `
-        <div class="ui-seat setup-seat">
+        <div class="ui-seat setup-seat" ${kind === 'human' ? `data-pad-drop="${slot}"` : ''}>
           <div class="ui-seat-dot" style="background: ${color};
                       box-shadow: ${kind === 'off' ? 'none' : `0 0 8px ${color}`}; opacity: ${kind === 'off' ? 0.3 : 1};"></div>
           <select id="slotKind${slot}" class="ui-select">
@@ -77,7 +108,7 @@ export class LocalSetup implements Screen {
           <div class="setup-col">
             <h3 class="ui-heading">Players</h3>
             ${rows}
-            <div id="padHint" class="setup-pads">Gamepads: ${padCount > 0 ? `${padCount} connected` : 'press a button on a pad to use it'}</div>
+            <div id="padHint" class="setup-pads" data-pad-drop="none">${padHint} ${spare.map(chip).join('')}</div>
           </div>
           <div class="setup-col">
             <div class="ui-field setup-mode">
@@ -122,10 +153,70 @@ export class LocalSetup implements Screen {
     });
     document.getElementById('backBtn')?.addEventListener('click', () => this.screenManager.showMainMenu());
 
-    // Not while a list is open: rendering would close it
-    this.padTimer ??= setInterval(() => {
-      if (readPads().length !== this.padCount && document.activeElement?.tagName !== 'SELECT') this.render();
-    }, 500);
+    this.bindPads(humans, padsBySlot);
+
+    this.padTimer ??= setInterval(() => this.pollPads(), 100);
+  }
+
+  // Drag a pad's chip onto a human or onto the tray (nobody); a click moves it on to the
+  // next place, for touch screens
+  private bindPads(humans: SlotIndex[], padsBySlot: Map<number, number[]>): void {
+    const screen = this.container.querySelector<HTMLElement>('.setup-screen');
+    const give = (pad: number, slot: SlotIndex | null): void => {
+      this.setup.pads = { ...this.setup.pads, [pad]: slot };
+      this.draggingPad = false;
+      this.update();
+    };
+    for (const el of this.container.querySelectorAll<HTMLElement>('.pad-chip')) {
+      const pad = Number(el.dataset.pad);
+      el.addEventListener('dragstart', (e) => {
+        e.dataTransfer?.setData('text/plain', String(pad));
+        if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+        this.draggingPad = true;
+        screen?.classList.add('pad-dragging');
+      });
+      el.addEventListener('dragend', () => {
+        this.draggingPad = false;
+        screen?.classList.remove('pad-dragging');
+      });
+      el.addEventListener('click', () => {
+        const places: (SlotIndex | null)[] = [...humans, null];
+        const now = humans.find(slot => padsBySlot.get(slot)?.includes(pad)) ?? null;
+        give(pad, places[(places.indexOf(now) + 1) % places.length]!);
+      });
+    }
+    for (const el of this.container.querySelectorAll<HTMLElement>('[data-pad-drop]')) {
+      el.addEventListener('dragover', (e) => {
+        if (!this.draggingPad) return;
+        e.preventDefault();
+        el.classList.add('pad-over');
+      });
+      el.addEventListener('dragleave', () => el.classList.remove('pad-over'));
+      el.addEventListener('drop', (e) => {
+        if (!this.draggingPad) return;
+        e.preventDefault();
+        const pad = Number(e.dataTransfer?.getData('text/plain'));
+        const target = el.dataset.padDrop;
+        if (Number.isInteger(pad)) give(pad, target === 'none' ? null : Number(target) as SlotIndex);
+      });
+    }
+  }
+
+  // Pads came or went: draw again (not while a list is open or a chip is dragged, which
+  // that would break). Otherwise blink the chips of the pads being pressed
+  private pollPads(): void {
+    const pads = readPads();
+    if (pads.map(p => p.index).join() !== this.padKey) {
+      if (!this.draggingPad && document.activeElement?.tagName !== 'SELECT') this.render();
+      return;
+    }
+    for (const pad of pads) {
+      const input = padInput(pad);
+      const now = performance.now();
+      if (input.steer !== 0 || input.action || pad.buttons.some(b => b.pressed)) this.padPressedAt.set(pad.index, now);
+      const active = now - (this.padPressedAt.get(pad.index) ?? -Infinity) < PAD_BLINK_MS;
+      this.container.querySelector(`.pad-chip[data-pad="${pad.index}"]`)?.classList.toggle('pad-active', active);
+    }
   }
 
   private update(): void {

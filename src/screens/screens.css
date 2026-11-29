@@ -111,7 +111,22 @@
 .setup-seat { padding: 0.6rem; }
 .setup-mode { margin-top: 1rem; }
 .setup-seat-detail { flex: 1; min-width: 0; color: #888; font-size: 0.85rem; }
-.setup-pads { margin-top: 0.5rem; color: #888; font-size: 0.8rem; }
+.setup-pads { margin-top: 0.5rem; padding: 0.4rem 0.75rem; min-height: 2.4rem; color: #888; font-size: 0.8rem;
+  border: 1px dashed transparent; border-radius: 4px; }
+/* Gamepads as chips to drag onto a player (design/gamepad.md) */
+.pad-chip {
+  display: inline-block; margin-left: 0.3rem; padding: 0.15rem 0.45rem; white-space: nowrap;
+  color: #ddd; background: #1a1a1a; border: 1px solid #555; border-radius: 4px;
+  cursor: grab; user-select: none; -webkit-user-select: none; touch-action: manipulation;
+}
+.pad-chip:hover { border-color: #08f; }
+.pad-chip.pad-active { animation: pad-blink 0.3s steps(1) infinite; }
+@keyframes pad-blink {
+  0%, 100% { color: #000; background: #0f8; border-color: #0f8; box-shadow: 0 0 8px #0f8; }
+  50% { color: #ddd; background: #1a1a1a; border-color: #555; box-shadow: none; }
+}
+.pad-dragging [data-pad-drop] { border: 1px dashed #08f; }
+.pad-dragging [data-pad-drop].pad-over { background: #112; border-style: solid; }
 .setup-start { margin-top: 1.25rem; margin-bottom: 0.5rem; }
 
 /* ---------- Network lobby ---------- */
