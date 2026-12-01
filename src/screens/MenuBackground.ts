@@ -36,7 +36,7 @@ export class MenuBackground {
     document.body.prepend(this.root);
 
     const config = buildLocalConfig({
-      slots: ['ai-easy', 'ai-easy', 'ai-easy', 'ai-easy'], gameMode: 'ffa', levelMode: 'blueprint',
+      slots: ['ai-hard', 'ai-hard', 'ai-hard', 'ai-hard'], gameMode: 'ffa', levelMode: 'blueprint',
     });
     this.renderer = new TronRenderer(this.root, config.players, false, true);
     this.session = createHostSession(config);

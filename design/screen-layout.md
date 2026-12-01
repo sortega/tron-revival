@@ -122,7 +122,7 @@ closes), and a button rebuilt while a finger is on it loses the tap. Now:
 The main menu — and only it: not the local set-up, not the lobby — has a game going on
 behind it, to show what the game is before anybody has pressed anything.
 
-- **What plays**: four `easy` bots, free-for-all, on *Blueprint*, round after round. It is
+- **What plays**: four `hard` bots, free-for-all, on *Blueprint*, round after round. It is
   an ordinary local game (`createHostSession`, in the simulation worker where there is
   one) that nobody steers and that keeps no score anybody sees.
 - **What shows**: the arena only — no side panel, no countdown number, no table between
