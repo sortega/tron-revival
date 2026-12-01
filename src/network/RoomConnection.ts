@@ -12,7 +12,7 @@ import { loadIceSetup } from './ice';
 export { generateRoomCode, normalizeRoomCode } from './roomCode';
 import {
   MAX_WATCHERS, SLOT_INDEXES, audienceOf, botName, buildGameConfig, canStart, createSharedRoom, isRoomWriteAllowed,
-  planNextRound, reconcile, sanitizeName, slotOfUser, toLobbyState,
+  planNextRound, reconcile, sanitizeName, slotOfUser, slotsOfUser, toLobbyState, guestsOf, MAX_GUESTS,
 } from './roomLogic';
 import type { Audience, Profile, SharedRoom, SlotEntry } from './roomLogic';
 export type { Audience } from './roomLogic';
@@ -33,12 +33,12 @@ const STALE_STATE_WINDOW_MS = 1500;
 const REFUSED_AFTER_MS = 10_000;         // Neither seated nor admitted for this long: the room is full
 
 /** Room this tab was in before a reload, if any. */
-export function rememberedRoom(): { code: string; host: boolean; joinNext: boolean } | null {
+export function rememberedRoom(): { code: string; host: boolean; joinNext: boolean; guests?: unknown } | null {
   try {
     const raw = sessionStorage.getItem(ROOM_KEY);
-    const parsed = raw ? JSON.parse(raw) as { code?: unknown; host?: unknown; joinNext?: unknown } : null;
+    const parsed = raw ? JSON.parse(raw) as { code?: unknown; host?: unknown; joinNext?: unknown; guests?: unknown } : null;
     return parsed && typeof parsed.code === 'string'
-      ? { code: parsed.code, host: parsed.host === true, joinNext: parsed.joinNext === true } : null;
+      ? { code: parsed.code, host: parsed.host === true, joinNext: parsed.joinNext === true, guests: parsed.guests } : null;
   } catch {
     return null;
   }
@@ -125,7 +125,8 @@ export class RoomConnection {
   private written: SharedRoom | null = null;
   // Host, during a game: who plays the round in progress (userId -> slot), users who
   // said goodbye, and where to push the plan for the next round
-  private activeRoster: Map<string, SlotIndex> | null = null;
+  // Host: the seats each user plays in the round in progress
+  private activeRoster: Map<string, SlotIndex[]> | null = null;
   private departed = new Set<string>();
   private nextPlayersListener: ((players: GamePlayer[]) => void) | null = null;
   private playerTargets: string[] = [];
@@ -153,6 +154,11 @@ export class RoomConnection {
     // A request to play from the next round survives a reload
     const remembered = rememberedRoom();
     if (remembered?.code === code && remembered.joinNext) this.myProfile.joinNext = true;
+    // ...and so do the other players on this machine (design/networking.md)
+    if (remembered?.code === code) {
+      const guests = guestsOf({ ...this.myProfile, guests: remembered.guests as Profile['guests'] });
+      if (guests.length > 0) this.myProfile.guests = guests;
+    }
   }
 
   setCallbacks(callbacks: RoomCallbacks): void {
@@ -281,8 +287,12 @@ export class RoomConnection {
       this.inputAction.onMessage((input, { userId }) => {
         if (!this.isHost() || !this.current || typeof input !== 'object' || input === null) return;
         // Only from whoever owns a slot in the round being played
-        const slot = this.activeRoster?.get(userId);
-        if (slot !== undefined) this.transport?.onInput?.(slot, input);
+        // (with several seats on their machine, the message says which)
+        const slots = this.activeRoster?.get(userId);
+        if (!slots) return;
+        const slot = (input as TronInputMessage).slot;
+        if (slot === undefined) this.transport?.onInput?.(slots[0]!, input);
+        else if (slots.includes(slot)) this.transport?.onInput?.(slot, input);
       });
       this.chatAction.onMessage((text, { userId }) => this.addChat(userId, text));
       this.syncAction.onRequest(() => {
@@ -464,6 +474,7 @@ export class RoomConnection {
     try {
       sessionStorage.setItem(ROOM_KEY, JSON.stringify({
         code: this.code, host: this.isHost(), joinNext: this.myProfile.joinNext === true,
+        guests: this.myProfile.guests ?? [],
       }));
     } catch {
       // ignore
@@ -518,20 +529,25 @@ export class RoomConnection {
   setActiveRoster(players: readonly GamePlayer[]): void {
     if (!this.isHost()) return;
     const first = this.activeRoster === null;
-    this.activeRoster = new Map(players.filter(p => p.owner && p.owner !== 'ai').map(p => [p.owner!, p.slotIndex]));
+    const roster = new Map<string, SlotIndex[]>();
+    for (const p of players) {
+      if (!p.owner || p.owner === 'ai') continue;
+      roster.set(p.owner, [...(roster.get(p.owner) ?? []), p.slotIndex]);
+    }
+    this.activeRoster = roster;
     if (!first) {
       const slots = SLOT_INDEXES.map((i): SlotEntry | null => {
         const player = players.find(p => p.slotIndex === i);
         if (!player) return null;
         return player.control.type === 'ai'
           ? { ai: player.control.difficulty, name: player.nickname }
-          : { userId: player.owner, name: player.nickname };
+          : { userId: player.owner, ...(player.guest && { guest: player.guest }), name: player.nickname };
       });
       // Whoever gave up a seat stays in the room as a watcher, whatever the limit
       const unseated = (room: SharedRoom): string[] => room.slots
         .map(s => s?.userId).filter((id): id is string => !!id && !slots.some(n => n?.userId === id));
       this.updateRoom(room => ({ ...room, slots, watchers: [...(room.watchers ?? []), ...unseated(room)] }));
-      for (const userId of [...this.departed]) if (!this.activeRoster.has(userId)) this.departed.delete(userId);
+      for (const userId of [...this.departed]) if (!roster.has(userId)) this.departed.delete(userId);
     }
     this.refreshTargets();
     this.emitLobby();
@@ -618,6 +634,30 @@ export class RoomConnection {
   /** Take back `stepDown` before the round is over. */
   stayIn(): void {
     this.publishProfile({ want: -1 });
+  }
+
+  // === More players on this machine (design/networking.md) ===
+
+  /** Somebody else here takes a seat; `slotIndex` is the one they would like. */
+  addLocalPlayer(slotIndex: SlotIndex): void {
+    const guests = guestsOf(this.myProfile);
+    if (guests.length >= MAX_GUESTS) return;
+    const id = Math.max(0, ...guests.map(g => g.id)) + 1;
+    const name = `${sanitizeName(this.myProfile.name)} ${guests.length + 2}`;
+    this.publishProfile({ guests: [...guests, { id, name, want: slotIndex }] });
+  }
+
+  removeLocalPlayer(id: number): void {
+    this.publishProfile({ guests: guestsOf(this.myProfile).filter(g => g.id !== id) });
+  }
+
+  renameLocalPlayer(id: number, name: string): void {
+    this.publishProfile({ guests: guestsOf(this.myProfile).map(g => (g.id === id ? { ...g, name: sanitizeName(name, g.name) } : g)) });
+  }
+
+  /** Every seat played on this machine, in seat order. */
+  getMySlots(): SlotIndex[] {
+    return this.current && this.selfId ? slotsOfUser(this.current, this.selfId) : [];
   }
 
   setNickname(nickname: string): void {

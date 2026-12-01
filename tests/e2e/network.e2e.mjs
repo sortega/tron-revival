@@ -100,13 +100,38 @@ try {
   await guest.waitForFunction(() => document.querySelector('#playersPanel')?.textContent.includes('Bot'), null, { timeout: 10000 });
   check('host adds a bot, guest sees it', true);
 
+  // --- Somebody else at the guest's keyboard (design/networking.md) ---
+  await guest.click('#addLocal3');
+  await guest.waitForSelector('#guestName3', { timeout: 10000 });
+  const nick = await guest.inputValue('#nicknameInput');
+  check('guest adds a local player: a seat with a name field', (await guest.inputValue('#guestName3')) === `${nick} 2`, await guest.inputValue('#guestName3'));
+  await guest.fill('#guestName3', 'Kiddo');
+  await guest.press('#guestName3', 'Enter');
+  await host.waitForFunction(() => document.querySelector('#playersPanel')?.textContent.includes('Kiddo'), null, { timeout: 10000 });
+  const seat = await host.evaluate(() => [...document.querySelectorAll('#playersPanel .ui-seat')].map(el => el.textContent.replace(/\s+/g, ' ').trim())[3]);
+  check('the host sees the local player and whose it is', seat.includes(`Kiddo with ${nick}`) && !(await host.isVisible('#guestName3')), seat);
+  check('no more seats to offer once the room is full', (await guest.locator('[id^="addLocal"]').count()) === 0);
+
   // --- Game ---
   await host.click('#startGameBtn');
   await Promise.all([inGame(host), inGame(guest)]);
   check('both enter the game', true);
   await guest.waitForFunction(() => window.__teratron.view()?.round.phase === 'playing', null, { timeout: 15000 });
   const start = await view(guest);
-  check('three players in the game', start.players.length === 3);
+  check('four players in the game', start.players.length === 4);
+  const keys = await guest.evaluate(() => window.__teratron.config.players.map(p => (p.control.type === 'local' ? p.control.scheme : '-')).join());
+  check('the guest machine plays two seats with shared keys', keys === '-,arrows,-,wasd', keys);
+  check('the host machine plays one', await host.evaluate(() => window.__teratron.config.players.map(p => p.control.type).join()) === 'local,remote,ai,remote');
+
+  // The second player of the guest machine steers with its own keys
+  const direction = (page, i) => page.evaluate((k) => window.__teratron.view().round.players[k].direction, i);
+  const kidBefore = [await direction(host, 1), await direction(host, 3)];
+  await guest.keyboard.down('KeyA');
+  await guest.waitForTimeout(400);
+  await guest.keyboard.up('KeyA');
+  await guest.waitForTimeout(400);
+  const kidAfter = [await direction(host, 1), await direction(host, 3)];
+  check('the local player\'s keys steer their own seat on the host, and not the other', kidBefore[1] !== kidAfter[1] && kidBefore[0] === kidAfter[0], `${kidBefore} -> ${kidAfter}`);
 
   // Guest steers; the host must see the guest's player turn
   const before = await host.evaluate(() => window.__teratron.view().round.players[1].direction);
@@ -128,9 +153,9 @@ try {
   // --- Guest reloads mid-game ---
   await guest.reload();
   await inGame(guest, 30000);
-  await guest.waitForFunction(() => window.__teratron.view()?.round.players.length === 3, null, { timeout: 15000 });
-  const resumed = await guest.evaluate(() => window.__teratron.config.players.find(p => p.control.type === 'local')?.slotIndex);
-  check('guest reload rejoins the running game in its seat', resumed === 1, `slot ${resumed}`);
+  await guest.waitForFunction(() => window.__teratron.view()?.round.players.length === 4, null, { timeout: 15000 });
+  const resumed = await guest.evaluate(() => window.__teratron.config.players.filter(p => p.control.type === 'local').map(p => p.slotIndex).join());
+  check('guest reload rejoins the running game in its seats', resumed === '1,3', `slots ${resumed}`);
   const arena = await guest.evaluate(() => {
     // Count coloured pixels: the trails drawn before the reload must be there
     const canvas = document.querySelector('#gameCanvas canvas');

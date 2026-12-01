@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  MAX_WATCHERS, audienceOf, buildGameConfig, canStart, createSharedRoom, isRoomWriteAllowed, planNextRound, reconcile,
-  sanitizeName, slotOfUser, toLobbyState,
+  MAX_WATCHERS, audienceOf, buildGameConfig, canStart, createSharedRoom, guestsOf, isRoomWriteAllowed, planNextRound, reconcile,
+  sanitizeName, slotOfUser, slotsOfUser, toLobbyState,
 } from '../src/network/roomLogic';
 import type { Profile, SharedRoom } from '../src/network/roomLogic';
 
@@ -251,5 +251,110 @@ describe('spectators', () => {
       slots: [{ userId: 'host', name: 'H' }, { ai: 'normal', name: 'Green Bot' }, null, null],
     };
     expect(buildGameConfig(room, 'host').players.map(p => p.owner)).toEqual(['host', 'ai']);
+  });
+});
+
+describe('several players on one machine', () => {
+  const guest = (id: number, want = -1, name = `G${id}`) => ({ id, name, want });
+  const seats = (room: SharedRoom): string[] => room.slots.map(s => (s ? `${s.userId ?? 'ai'}${s.guest ? `+${s.guest}` : ''}` : '-'));
+
+  it('seats the guests of a user after everybody\'s own seat, where they ask if it is free', () => {
+    const room = reconcile(createSharedRoom('host'), profiles({ host: { guests: [guest(1, 3), guest(2)] }, ann: {} }));
+    expect(seats(room)).toEqual(['host', 'ann', 'host+2', 'host+1']);
+    expect(room.slots[3]!.name).toBe('G1');
+    expect(slotOfUser(room, 'host')).toBe(0);
+    expect(slotsOfUser(room, 'host')).toEqual([0, 2, 3]);
+    expect(reconcile(room, profiles({ host: { guests: [guest(1, 3), guest(2)] }, ann: {} }))).toBe(room);
+  });
+
+  it('displaces nobody: a guest without a free seat waits for one', () => {
+    const p = profiles({ host: { guests: [guest(1), guest(2)] }, ann: {}, bob: {} });
+    let room = reconcile(createSharedRoom('host'), p);
+    expect(seats(room)).toEqual(['host', 'ann', 'bob', 'host+1']);
+    // Bob goes to watch: the second guest gets in
+    room = reconcile(room, { ...p, bob: { name: 'bob', want: null } });
+    expect(seats(room)).toEqual(['host', 'ann', 'host+2', 'host+1']);
+  });
+
+  it('frees the seat of a guest taken back, and all the seats of a user who leaves or watches', () => {
+    const p = profiles({ host: {}, ann: { guests: [guest(1), guest(2)] } });
+    let room = reconcile(createSharedRoom('host'), p);
+    expect(seats(room)).toEqual(['host', 'ann', 'ann+1', 'ann+2']);
+    room = reconcile(room, profiles({ host: {}, ann: { guests: [guest(2)] } }));
+    expect(seats(room)).toEqual(['host', 'ann', '-', 'ann+2']);
+    expect(seats(reconcile(room, profiles({ host: {}, ann: { want: null, guests: [guest(2)] } })))).toEqual(['host', '-', '-', '-']);
+    expect(seats(reconcile(room, profiles({ host: {} })))).toEqual(['host', '-', '-', '-']);
+  });
+
+  it('moves a guest to another free seat and renames it', () => {
+    let room = reconcile(createSharedRoom('host'), profiles({ host: { guests: [guest(1)] } }));
+    expect(seats(room)).toEqual(['host', 'host+1', '-', '-']);
+    room = reconcile(room, profiles({ host: { guests: [guest(1, 3, 'Zoe')] } }));
+    expect(seats(room)).toEqual(['host', '-', '-', 'host+1']);
+    expect(room.slots[3]!.name).toBe('Zoe');
+  });
+
+  it('trusts no profile: at most three guests, ids once, names tidied up', () => {
+    const wild = { name: 'ann', want: -1, guests: [guest(1), guest(1), null, { id: 'x' }, guest(2, 9, '  a   b  '), guest(3), guest(4)] } as unknown as Profile;
+    expect(guestsOf(wild).map(g => [g.id, g.name, g.want])).toEqual([[1, 'G1', -1], [2, 'a b', -1], [3, 'G3', -1]]);
+    expect(guestsOf({ name: 'ann', want: -1, guests: [{ id: 5, name: '', want: 2 }] }).map(g => g.name)).toEqual(['ann 2']);
+    expect(guestsOf({ name: 'ann', want: null, guests: [guest(1)] })).toEqual([]);
+    expect(guestsOf({ name: 'ann', want: -1, guests: 'no' } as unknown as Profile)).toEqual([]);
+  });
+
+  it('gives a machine with several seats the shared keys, in seat order', () => {
+    const room = reconcile(createSharedRoom('host'), profiles({ host: {}, ann: { guests: [guest(1), guest(2)] } }));
+    const ann = buildGameConfig(room, 'ann');
+    expect(ann.players.map(p => (p.control.type === 'local' ? p.control.scheme : p.control.type))).toEqual(['remote', 'arrows', 'wasd', 'ijkl']);
+    expect(ann.players.map(p => [p.owner, p.guest])).toEqual([['host', undefined], ['ann', undefined], ['ann', 1], ['ann', 2]]);
+    const host = buildGameConfig(room, 'host');
+    expect(host.players.map(p => (p.control.type === 'local' ? p.control.scheme : p.control.type))).toEqual(['solo', 'remote', 'remote', 'remote']);
+  });
+
+  it('shows whose guest sits where in the lobby', () => {
+    const p = profiles({ host: { name: 'Hal', guests: [guest(1, -1, 'Kid')] } });
+    const view = toLobbyState('x', reconcile(createSharedRoom('host'), p), p);
+    expect(view.slots[1]).toMatchObject({ peerId: 'host', nickname: 'Kid', guest: 1, hostName: 'Hal', isHost: false });
+    expect(view.slots[0]!.isHost).toBe(true);
+    expect(view.spectators).toEqual([]);
+  });
+
+  describe('during a game', () => {
+    const p = profiles({ host: {}, ann: { guests: [guest(1)] }, zoe: { joinNext: true } });
+    const lobby = reconcile(createSharedRoom('host'), profiles({ host: {}, ann: { guests: [guest(1)] } }));
+    // Zoe arrives during the game and asks to play
+    const game = reconcile({ ...lobby, phase: 'game' }, p);
+
+    it('keeps the seats, and all of them when their user vanishes', () => {
+      expect(seats(game)).toEqual(['host', 'ann', 'ann+1', '-']);
+      expect(planNextRound(game, profiles({ host: {}, ann: { guests: [guest(1)] } }))).toBe(game.slots);
+      expect(planNextRound(game, profiles({ host: {} }))).toBe(game.slots);
+      // ...unless they said goodbye: both go (and a bot keeps the game at two)
+      const gone = planNextRound(game, profiles({ host: {} }), new Set(['ann']));
+      expect(gone.map(s => s?.userId ?? (s?.ai ? 'ai' : '-'))).toEqual(['host', 'ai', '-', '-']);
+    });
+
+    it('gives up every seat of a machine that steps down, for whoever is waiting', () => {
+      const next = planNextRound(game, { ...p, ann: { name: 'ann', want: null, guests: [guest(1)] } });
+      expect(next.map(s => s?.userId ?? (s?.ai ? 'ai' : '-'))).toEqual(['host', 'zoe', '-', '-']);
+    });
+
+    it('seats somebody queued in one seat, their own, and their guests not until the lobby', () => {
+      const next = planNextRound(game, { ...p, zoe: { name: 'zoe', want: -1, joinNext: true, guests: [guest(1)] } });
+      expect(next.map(s => (s ? `${s.userId}${s.guest ? `+${s.guest}` : ''}` : '-'))).toEqual(['host', 'ann', 'ann+1', 'zoe']);
+    });
+
+    it('follows a new name of a guest', () => {
+      const next = planNextRound(game, profiles({ host: {}, ann: { guests: [guest(1, -1, 'Renamed')] } }));
+      expect(next[2]!.name).toBe('Renamed');
+      expect(next[1]!.name).toBe('ann');
+    });
+
+    it('counts a machine once in the audience', () => {
+      const audience = audienceOf(game, p, 'ann');
+      expect(audience.me).toBe('playing');
+      expect(audience.spectators).toBe(1);
+      expect(audience.joining).toEqual(['zoe']);
+    });
   });
 });

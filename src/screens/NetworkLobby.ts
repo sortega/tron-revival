@@ -5,7 +5,8 @@ import type { Screen, ScreenManager, LobbyOptions, GameRoomInfo } from './Screen
 import { RoomConnection, generateRoomCode } from '../network/RoomConnection';
 import type { PeerDiagnostics, RoomStatus } from '../network/RoomConnection';
 import { DEBUG_LAG, LaggedTransport } from '../network/LaggedTransport';
-import { MAX_WATCHERS } from '../network/roomLogic';
+import { MAX_GUESTS, MAX_NAME_LENGTH, MAX_WATCHERS } from '../network/roomLogic';
+import { isTouchDevice } from '../game/input/InputManager';
 import type { LobbyState, SlotIndex, GameMode } from '../types/lobby';
 import { getSlotColor, canStartGame, getFilledSlotCount } from '../types/lobby';
 import type { BotDifficulty } from '../types/game';
@@ -305,6 +306,8 @@ export class NetworkLobby implements Screen {
   private renderPlayersPanel(): void {
     const panel = document.getElementById('playersPanel');
     if (!panel) return;
+    // Not while the name of a local player is being typed: rebuilt when the field is left
+    if (document.activeElement?.classList.contains('lobby-guest-name')) return;
 
     const state = this.lobbyState;
     if (!state) {
@@ -352,6 +355,14 @@ export class NetworkLobby implements Screen {
     for (const i of [0, 1, 2, 3] as SlotIndex[]) {
       document.getElementById(`joinSlot${i}`)?.addEventListener('click', () => this.room.joinSlot(i));
       document.getElementById(`leaveSlot${i}`)?.addEventListener('click', () => this.room.leaveSlot());
+      // More players on this machine
+      document.getElementById(`addLocal${i}`)?.addEventListener('click', () => this.room.addLocalPlayer(i));
+      const guestName = document.getElementById(`guestName${i}`) as HTMLInputElement | null;
+      const guestId = Number(guestName?.dataset.guest);
+      document.getElementById(`removeLocal${i}`)?.addEventListener('click', () => this.room.removeLocalPlayer(guestId));
+      guestName?.addEventListener('change', () => this.room.renameLocalPlayer(guestId, guestName.value));
+      guestName?.addEventListener('blur', () => window.setTimeout(() => this.renderPlayersPanel(), 0));
+      guestName?.addEventListener('keydown', (e) => { if (e.key === 'Enter') guestName.blur(); });
       // Bots (host only)
       document.getElementById(`addBot${i}`)?.addEventListener('click', () => this.room.addBot(i, 'normal'));
       document.getElementById(`removeBot${i}`)?.addEventListener('click', () => this.room.removeBot(i));
@@ -394,6 +405,8 @@ export class NetworkLobby implements Screen {
     const color = getSlotColor(mode, index);
     const isOccupied = slot.peerId !== null;
     const isMe = slot.slotIndex === mySlotIndex;
+    // Somebody else on my machine (design/networking.md, "Several players on one machine")
+    const isMyGuest = !!slot.guest && slot.peerId === this.room.getSelfId();
     const smallBtn = (id: string, label: string, kind: string) =>
       `<button id="${id}" class="ui-btn ui-btn-sm ui-btn-${kind}">${label}</button>`;
 
@@ -410,6 +423,14 @@ export class NetworkLobby implements Screen {
       } else {
         statusText += ` <span class="lobby-seat-ai-level">(${slot.ai})</span>`;
       }
+    } else if (isMyGuest) {
+      statusText = `<input id="guestName${index}" class="ui-input lobby-guest-name" type="text" maxlength="${MAX_NAME_LENGTH}"
+        value="${escapeHtml(slot.nickname)}" data-guest="${slot.guest}" aria-label="Name of the player here"
+        autocapitalize="words" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="done" />`;
+      actions = `<span class="lobby-seat-with">with you</span>${smallBtn(`removeLocal${index}`, '✕', 'red')}`;
+    } else if (slot.guest) {
+      statusText = `${escapeHtml(slot.nickname || 'Player')} <span class="lobby-seat-with">with ${escapeHtml(slot.hostName ?? '')}</span>`;
+      actions = this.linkBadge(slot.peerId);
     } else if (isOccupied) {
       statusText = escapeHtml(slot.nickname || 'Player');
       if (isMe) statusText += ' (You)';
@@ -418,11 +439,15 @@ export class NetworkLobby implements Screen {
     } else {
       statusText = 'Open';
       actions = smallBtn(`joinSlot${index}`, 'JOIN', 'blue');
+      // More people at this keyboard: only for somebody who plays, and not on touch layouts
+      if (mySlotIndex !== null && !isTouchDevice() && this.room.getMySlots().length <= MAX_GUESTS) {
+        actions += smallBtn(`addLocal${index}`, '+ LOCAL', 'green');
+      }
       if (isHost) actions += smallBtn(`addBot${index}`, '+ AI', 'teal');
     }
 
     return `
-      <div class="ui-seat${isMe ? ' ui-seat-mine' : ''}${isOccupied ? '' : ' lobby-seat-open'}">
+      <div class="ui-seat${isMe || isMyGuest ? ' ui-seat-mine' : ''}${isOccupied ? '' : ' lobby-seat-open'}">
         <div class="ui-seat-dot" style="background: ${color}; box-shadow: ${isOccupied ? `0 0 8px ${color}` : 'none'};"></div>
         <div class="ui-seat-name">${statusText}</div>
         ${actions}
@@ -525,7 +550,7 @@ export class NetworkLobby implements Screen {
       room.setSnapshotProvider(() => host.makeSnapshot());
       session = host;
     } else {
-      const guest = new GuestSession(transport, room.getMySlotIndex(), config.players, {
+      const guest = new GuestSession(transport, room.getMySlots(), config.players, {
         awaitSnapshot: resume, selfId: room.getSelfId() ?? undefined,
       });
       if (resume) {

@@ -119,6 +119,7 @@ Two Trystero state primitives hold everything:
 interface Profile {
   name: string;
   want: number | null;   // desired slot (0-3), -1 = any free slot, null = spectate
+  guests?: Guest[];      // more players on this machine: "Several players on one machine"
 }
 
 // room.makeState('room') — one per room, written only by the host
@@ -145,6 +146,65 @@ interface SlotEntry { userId?: string; ai?: BotDifficulty; name: string; }
   During a game seats change only when a round starts ([spectators.md](./spectators.md)).
 - Chat is an ephemeral broadcast action (not stored; late joiners don't see history).
 - Bots: the host fills a slot with `{ ai: difficulty, name }`.
+
+### Several players on one machine
+
+A desktop can bring more people into a network game than the one who opened the page:
+friends on the same keyboard and gamepads, each with a seat of their own. (The original
+was four people around one PC; this is that, with the fifth friend at home.)
+
+**In the lobby.** On a machine with a keyboard (not on touch layouts: one screen of
+controls, one player), an open seat has a third button beside JOIN and + AI:
+**+ LOCAL** — "somebody else here takes this seat". The seat then shows the name of that
+player in a text field its owner can edit (default: `<nickname> 2`, `3`, `4`), the note
+`with <nickname>` for everybody else, and ✕ to give the seat back. It is offered only to
+somebody who has a seat themself.
+
+**Model.** The extra players belong to the user who added them, and are part of that
+user's own profile, so the rule "everybody writes only their own profile, the host
+writes the room" stands:
+
+```ts
+interface Profile {
+  ...
+  guests?: { id: number; name: string; want: number }[];   // at most 3
+}
+interface SlotEntry { userId?: string; guest?: number; ai?: ...; name: string; }
+```
+
+`guest` is the `id` of the profile's guest who sits there; a seat without it is the
+user's own. The host reconciles, in the lobby:
+
+- the seats of a user who leaves the room or goes to watch are all freed, guests included
+  (a guest cannot stay without their host at the keyboard);
+- a seat whose guest is no longer in the profile is freed;
+- after everybody's own seat is settled, each guest not yet seated gets the seat it asks
+  for (`want`) if that is free, otherwise the first free one, otherwise none for now —
+  nobody is displaced, and a user's own seat always comes before anybody's guest;
+- names follow the profile.
+
+**In the game.**
+
+- On that machine the game is a shared-keyboard game: with one seat the `solo` keys,
+  with several the shared schemes in the order of the seats (first seat `arrows`, then
+  `wasd`, `ijkl`, `numpad`), and gamepads as in a local game
+  ([gamepad.md](./gamepad.md)): `buildGameConfig` marks every seat of the user as
+  `local`. The countdown sign shows each name and its keys.
+- **Inputs.** A guest machine sends one input message per seat and tick; with several
+  seats each message says which (`TronInputMessage.slot`; absent with one seat, as
+  before). The host accepts it only for a seat that user holds in the round being
+  played, and queues, acknowledges and echoes the latency per seat, as it already did.
+- **Prediction.** `GuestSession` predicts every seat played on its machine, each from its
+  own unacknowledged inputs; the other players are extrapolated as before.
+- **Seat changes during a game** ([spectators.md](./spectators.md)) stay per user:
+  stepping down (WATCH) gives up all the seats of that machine at the next round;
+  somebody queued gets one seat, their own. Guests are seated in the lobby only.
+- A user who drops out without a goodbye keeps all their seats for their return, as one
+  seat was kept. The tab remembers its local players across a reload (`sessionStorage`,
+  with the room it was in).
+
+Not done: adding or removing local players in the middle of a game; local players on a
+touch device; a local player staying when the user who brought them steps down.
 
 ### Starting and ending games
 

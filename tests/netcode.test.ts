@@ -539,3 +539,94 @@ describe('wire format', () => {
     expect(frames).toBeLessThan(messages / 2.9);
   });
 });
+
+describe('several players on one guest machine', () => {
+  const cfg: GameConfig = {
+    players: [
+      { slotIndex: 0, nickname: 'Host', color: FFA_COLORS[0], control: { type: 'local', scheme: 'solo' } },
+      { slotIndex: 1, nickname: 'Ann', color: FFA_COLORS[1], control: { type: 'remote' }, owner: 'ann' },
+      { slotIndex: 3, nickname: 'Kid', color: FFA_COLORS[3], control: { type: 'remote' }, owner: 'ann' },
+    ],
+    gameMode: 'ffa',
+    levelMode: 'blank',
+  };
+
+  function rig(delayMs: number) {
+    const net = new SimNet(5);
+    const host = new HostSession(cfg, { transport: net.hostTransport, rng: createRng(5), now: net.now });
+    const guest = new GuestSession(net.addGuest(1, { delayMs }), [3, 1], cfg.players, { now: net.now, selfId: 'ann' });
+    const inputs = new Map<SlotIndex, TronInput>([[1, { steer: 0, action: false }], [3, { steer: 0, action: false }]]);
+    net.every(() => host.step(new Map<SlotIndex, TronInput>([[0, { steer: 0, action: false }]])));
+    net.every(() => guest.step(inputs), 5);
+    return { net, host, guest, inputs };
+  }
+  const hostPlayer = (host: HostSession, slot: number) => host.getViewState().round.players.find(p => p.slotIndex === slot)!;
+
+  it('steers each seat with its own input', () => {
+    const { net, host, guest, inputs } = rig(40);
+    expect(guest.getMySlots()).toEqual([1, 3]);
+    net.runUntil(4000);   // Past the countdown
+    expect(host.getViewState().round.phase).toBe('playing');
+    const before = [1, 3].map(slot => hostPlayer(host, slot).direction);
+    inputs.set(1, { steer: 1, action: false });
+    inputs.set(3, { steer: -1, action: false });
+    net.runUntil(4300);
+    const turned = [1, 3].map((slot, i) => ((hostPlayer(host, slot).direction - before[i]! + 540) % 360) - 180);
+    expect(turned[0]).toBeGreaterThan(40);
+    expect(turned[1]).toBeLessThan(-40);
+    // The host is steered by nobody else
+    expect(hostPlayer(host, 0).steer).toBe(0);
+  });
+
+  it('predicts every seat of the machine: both are where the host will put them', () => {
+    const net = new SimNet(5);
+    const host = new HostSession(cfg, { transport: net.hostTransport, rng: createRng(5), now: net.now });
+    const guest = new GuestSession(net.addGuest(1, { delayMs: 80 }), [1, 3], cfg.players, { now: net.now, selfId: 'ann' });
+    const SEATS = [1, 3] as const;
+    const predicted = new Map<string, { x: number; y: number }>();   // "slot:seq"
+    const errors = new Map<number, number[]>([[1, []], [3, []]]);
+    const lastAck = new Map<number, number>();
+    net.every(() => {
+      host.step(new Map<SlotIndex, TronInput>([[0, { steer: 0, action: false }]]));
+      for (const slot of SEATS) {
+        const ack = host.getAck(slot);
+        if (ack === undefined || ack === lastAck.get(slot)) continue;
+        lastAck.set(slot, ack);
+        const truth = host.game.players.find(p => p.slotIndex === slot)!;
+        const guess = predicted.get(`${slot}:${ack}`);
+        if (guess && truth.alive && host.game.phase === 'playing') {
+          errors.get(slot)!.push(Math.hypot(guess.x - truth.x, guess.y - truth.y) / 1000);
+        }
+        predicted.delete(`${slot}:${ack}`);
+      }
+    });
+    let seq = 0;
+    net.every(() => {
+      // Different, wavy steering for each seat
+      guest.step(new Map<SlotIndex, TronInput>([[1, { steer: wavy(seq), action: false }], [3, { steer: -wavy(seq, 70), action: false }]]));
+      seq++;
+      const view = guest.getViewState();
+      if (view?.round.phase !== 'playing') return;
+      for (const slot of SEATS) {
+        const p = view.round.players.find(q => q.slotIndex === slot)!;
+        if (p.alive) predicted.set(`${slot}:${seq}`, { x: p.x, y: p.y });
+      }
+    }, 5);
+    net.runUntil(9000);
+    for (const slot of SEATS) {
+      const settled = errors.get(slot)!.slice(30);
+      expect(settled.length).toBeGreaterThan(100);
+      expect(Math.max(...settled)).toBeLessThan(0.01);
+    }
+  });
+
+  it('follows the roster: the seats of the machine come from the game stream', () => {
+    const { net, guest } = rig(20);
+    const rosters: string[] = [];
+    guest.onRoster = (players) => rosters.push(players.map(p => (p.control.type === 'local' ? p.control.scheme : '-')).join());
+    net.runUntil(500);
+    expect(guest.getMySlots()).toEqual([1, 3]);
+    expect(guest.getMySlot()).toBe(1);
+    for (const r of rosters) expect(r).toBe('-,arrows,wasd');
+  });
+});

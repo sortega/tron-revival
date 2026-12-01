@@ -1,5 +1,5 @@
 // GuestSession - mirrors a game simulated by a remote host, with client-side
-// prediction of the local player and dead reckoning of the others.
+// prediction of the players of this machine and dead reckoning of the others.
 // See design/networking.md.
 
 import type { SlotIndex } from '../../types/lobby';
@@ -11,6 +11,7 @@ import type { PlayerIdentity } from '../../network/serialization';
 import { ByteRate } from './GameSession';
 import type { GameSession, GuestTransport, NetworkStats, ViewState } from './GameSession';
 import { predictPlayer } from './prediction';
+import { localScheme } from '../../network/roomLogic';
 import { perfEnd, perfStart } from '../perf';
 
 /** Remote players are never extrapolated further than this (≈ 170 ms). */
@@ -53,7 +54,9 @@ export class GuestSession implements GameSession {
   readonly runsInBackground = false;
 
   private readonly transport: GuestTransport;
-  private mySlot: SlotIndex | null;
+  // The seats played on this machine, in seat order (design/networking.md, "Several
+  // players on one machine"); empty when watching
+  private mySlots: SlotIndex[];
   private players: readonly PlayerIdentity[];
   private readonly selfId: string | null;
   private rosterKey: string;
@@ -67,7 +70,8 @@ export class GuestSession implements GameSession {
 
   private latest: TronGameStateData | null = null;
   private seq = 0;
-  private pending: PendingInput[] = [];
+  // Inputs the host has not acknowledged yet, per seat of this machine
+  private pending = new Map<SlotIndex, PendingInput[]>();
   private view: ViewState | null = null;   // Cached; rebuilt when inputs or state change
 
   // Frames received while waiting for a snapshot (null = not waiting)
@@ -79,11 +83,11 @@ export class GuestSession implements GameSession {
   private lagMs = 0;
 
   constructor(
-    transport: GuestTransport, mySlot: SlotIndex | null,
+    transport: GuestTransport, mySlot: SlotIndex | readonly SlotIndex[] | null,
     players: readonly PlayerIdentity[], options: GuestSessionOptions = {}
   ) {
     this.transport = transport;
-    this.mySlot = mySlot;
+    this.mySlots = mySlot === null ? [] : typeof mySlot === 'number' ? [mySlot] : [...mySlot].sort((a, b) => a - b);
     this.players = players;
     this.now = options.now ?? (() => performance.now());
     this.predict = options.predict ?? true;
@@ -98,7 +102,7 @@ export class GuestSession implements GameSession {
 
   step(localInputs: ReadonlyMap<SlotIndex, TronInput>): void {
     if (this.held) return; // Not in sync yet
-    if (this.mySlot === null) {
+    if (this.mySlots.length === 0) {
       // Watching: nothing to send; the view runs ahead of the last message
       // (the first tick after a message shows that message as it is)
       const lead = Math.min(this.ticksSinceState + 1, this.streamInterval - 1, MAX_SPECTATOR_LEAD);
@@ -108,12 +112,17 @@ export class GuestSession implements GameSession {
       }
       return;
     }
-    const input = localInputs.get(this.mySlot) ?? { steer: 0, action: false };
+    // One message per seat and tick; with several seats each says which
     const seq = ++this.seq;
-    this.transport.sendInput({ steer: input.steer, action: input.action, seq, t: this.now() });
-
-    this.pending.push({ steer: input.steer, action: input.action, seq });
-    if (this.pending.length > MAX_PENDING_INPUTS) this.pending.shift();
+    const t = this.now();
+    const several = this.mySlots.length > 1;
+    for (const slot of this.mySlots) {
+      const input = localInputs.get(slot) ?? { steer: 0, action: false };
+      this.transport.sendInput({ steer: input.steer, action: input.action, seq, t, ...(several && { slot }) });
+      const pending = this.pendingOf(slot);
+      pending.push({ steer: input.steer, action: input.action, seq });
+      if (pending.length > MAX_PENDING_INPUTS) pending.shift();
+    }
     this.view = null;
   }
 
@@ -129,9 +138,11 @@ export class GuestSession implements GameSession {
     this.onSnapshot?.(PixelGrid.fromRuns(snapshot.palette, snapshot.runs), snapshot.smoothLines);
     this.handleState(snapshot.state);
     // Continue the host's input numbering so stale acks cannot confuse prediction
-    const ack = this.mySlot !== null ? this.latest?.acks?.[this.mySlot] : undefined;
-    if (ack !== undefined) this.seq = Math.max(this.seq, ack);
-    this.pending = [];
+    for (const slot of this.mySlots) {
+      const ack = this.latest?.acks?.[slot];
+      if (ack !== undefined) this.seq = Math.max(this.seq, ack);
+    }
+    this.pending.clear();
     this.minTick = snapshot.tick;
     for (const frame of held) this.handleState(frame);
   }
@@ -143,13 +154,24 @@ export class GuestSession implements GameSession {
     for (const frame of held) this.handleState(frame);
   }
 
-  /** The slot this user plays in the round in progress, or null when watching. */
+  /** The (first) slot this machine plays in the round in progress, or null when watching. */
   getMySlot(): SlotIndex | null {
-    return this.mySlot;
+    return this.mySlots[0] ?? null;
+  }
+
+  /** Every slot this machine plays in the round in progress. */
+  getMySlots(): readonly SlotIndex[] {
+    return this.mySlots;
+  }
+
+  private pendingOf(slot: SlotIndex): PendingInput[] {
+    let pending = this.pending.get(slot);
+    if (!pending) this.pending.set(slot, pending = []);
+    return pending;
   }
 
   private keyOf(players: readonly PlayerIdentity[]): string {
-    return JSON.stringify([this.mySlot, players.map(p => [p.slotIndex, p.nickname, p.color])]);
+    return JSON.stringify([this.mySlots, players.map(p => [p.slotIndex, p.nickname, p.color])]);
   }
 
   // The stream says who plays: follow it (design/spectators.md)
@@ -157,10 +179,10 @@ export class GuestSession implements GameSession {
     const identities = rosterIdentities(roster);
     this.players = identities;
     if (this.selfId !== null) {
-      const mine = identities.find(p => p.owner === this.selfId)?.slotIndex ?? null;
-      if (mine !== this.mySlot) {
-        this.mySlot = mine;
-        this.pending = [];
+      const mine = identities.filter(p => p.owner === this.selfId).map(p => p.slotIndex).sort((a, b) => a - b);
+      if (mine.join() !== this.mySlots.join()) {
+        this.mySlots = mine;
+        this.pending.clear();
         this.lagSamples = [];
       }
     }
@@ -170,7 +192,9 @@ export class GuestSession implements GameSession {
     this.onRoster?.(identities.map((p): GamePlayer => ({
       slotIndex: p.slotIndex, nickname: p.nickname, color: p.color, owner: p.owner,
       ...(p.bot && { bot: p.bot }),
-      control: p.slotIndex === this.mySlot ? { type: 'local', scheme: 'solo' } : { type: 'remote' },
+      control: this.mySlots.includes(p.slotIndex)
+        ? { type: 'local', scheme: localScheme(this.mySlots.indexOf(p.slotIndex), this.mySlots.length) }
+        : { type: 'remote' },
     })));
   }
 
@@ -205,15 +229,17 @@ export class GuestSession implements GameSession {
     this.latest = state;
     this.view = null;
 
-    if (this.mySlot !== null) {
-      const ack = state.acks?.[this.mySlot];
-      if (ack !== undefined) {
-        let drop = 0;
-        while (drop < this.pending.length && this.pending[drop]!.seq <= ack) drop++;
-        if (drop > 0) this.pending.splice(0, drop);
-      }
-
-      const pong = state.pongs?.[this.mySlot];
+    for (const slot of this.mySlots) {
+      const ack = state.acks?.[slot];
+      if (ack === undefined) continue;
+      const pending = this.pendingOf(slot);
+      let drop = 0;
+      while (drop < pending.length && pending[drop]!.seq <= ack) drop++;
+      if (drop > 0) pending.splice(0, drop);
+    }
+    const first = this.mySlots[0];
+    if (first !== undefined) {
+      const pong = state.pongs?.[first];
       if (pong !== undefined) {
         // One-way lag ≈ RTT / 2; median of a rolling window for stability
         this.lagSamples.push(Math.max(0, (now - pong) / 2));
@@ -241,11 +267,14 @@ export class GuestSession implements GameSession {
   /** Predicted state of the local player (after all unacknowledged inputs). */
   getPredictedPlayer(): TronPlayerState | null {
     const view = this.getViewState();
-    return view?.round.players.find(p => p.slotIndex === this.mySlot) ?? null;
+    return view?.round.players.find(p => p.slotIndex === this.mySlots[0]) ?? null;
   }
 
+  /** Inputs in flight (of the seat that has most, with several). */
   getPendingCount(): number {
-    return this.pending.length;
+    let most = 0;
+    for (const slot of this.mySlots) most = Math.max(most, this.pending.get(slot)?.length ?? 0);
+    return most;
   }
 
   // Latest host state, with the local player moved forward by the inputs the host
@@ -254,7 +283,7 @@ export class GuestSession implements GameSession {
     const { round, match } = state;
     // Others are shown as far ahead as our own inputs in flight; a watcher, as far as
     // time has passed since the last (reduced-rate) message
-    const lead = this.mySlot === null ? Math.max(0, this.ticksSinceState) : Math.min(this.pending.length, MAX_EXTRAPOLATION_TICKS);
+    const lead = this.mySlots.length === 0 ? Math.max(0, this.ticksSinceState) : Math.min(this.getPendingCount(), MAX_EXTRAPOLATION_TICKS);
     if (round.phase !== 'playing' || lead === 0 || (!this.predict && !this.extrapolate)) {
       return { round, match };
     }
@@ -264,8 +293,8 @@ export class GuestSession implements GameSession {
     const players = round.players.map(player => {
       if (!player.alive) return player;
       let inputs: readonly TronInput[] | null = null;
-      if (player.slotIndex === this.mySlot) {
-        if (this.predict) inputs = this.pending;
+      if (this.mySlots.includes(player.slotIndex)) {
+        if (this.predict) inputs = this.pending.get(player.slotIndex) ?? [];
       } else if (this.extrapolate) {
         // Dead reckoning: assume the player keeps doing what it was doing
         inputs = new Array<TronInput>(lead).fill({ steer: player.steer, action: player.action });
@@ -288,7 +317,7 @@ export class GuestSession implements GameSession {
       lagMs: this.lagMs,
       bytesIn: this.bytesIn.perSecond(this.now()),
       bytesOut: 0,
-      predictedTicks: this.pending.length,
+      predictedTicks: this.getPendingCount(),
       silentMs: this.lastStateAt === null ? 0 : this.now() - this.lastStateAt,
     };
   }

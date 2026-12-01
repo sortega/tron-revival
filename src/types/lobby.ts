@@ -48,6 +48,8 @@ export interface PlayerSlot {
   nickname: string;
   isHost: boolean;
   ai?: BotDifficulty;     // Set when the slot is a bot run by the host
+  guest?: number;         // Set when somebody else on `peerId`'s machine plays here (their guest id)
+  hostName?: string;      // ...and the name of the user who brought them
 }
 
 /** Pseudo peer id of the bot occupying a slot. */

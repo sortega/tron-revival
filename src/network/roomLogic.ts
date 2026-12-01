@@ -3,7 +3,8 @@
 
 import type { GameMode, LevelMode, LobbyState, PlayerSlot, SlotIndex, Spectator } from '../types/lobby';
 import { aiPeerId, createEmptySlot, getSlotColor, getSlotColorName } from '../types/lobby';
-import type { BotDifficulty, GameConfig, GamePlayer, PlayerControl } from '../types/game';
+import type { BotDifficulty, ControlScheme, GameConfig, GamePlayer, PlayerControl } from '../types/game';
+import { SHARED_SCHEMES } from '../game/input/controlSchemes';
 
 /** Per-user state: what a user asks for. Writable only by that user. */
 export interface Profile {
@@ -12,10 +13,23 @@ export interface Profile {
   want: number | null;
   /** Asks for a seat at the next round of the game in progress (design/spectators.md). */
   joinNext?: boolean;
+  /** More players on this user's machine (design/networking.md, "Several players on one machine"). */
+  guests?: Guest[];
 }
+
+/** Somebody else playing on a user's machine, with a seat of their own. */
+export interface Guest {
+  id: number;      // Unique among the guests of that user
+  name: string;
+  want: number;    // Desired slot (0-3), -1 = any free slot
+}
+
+/** A user brings at most this many players besides themself. */
+export const MAX_GUESTS = 3;
 
 export interface SlotEntry {
   userId?: string;       // Human seat
+  guest?: number;        // The seat of that user's guest with this id (absent: the user's own)
   ai?: BotDifficulty;    // Bot seat
   name: string;
 }
@@ -54,6 +68,24 @@ function validWant(want: unknown): number | null {
   return typeof want === 'number' && Number.isInteger(want) && want >= -1 && want <= 3 ? want : -1;
 }
 
+/** The guests of a profile, as far as they can be trusted (somebody else wrote them). */
+export function guestsOf(profile: Profile | null | undefined): Guest[] {
+  if (!profile || validWant(profile.want) === null || !Array.isArray(profile.guests)) return [];
+  const guests: Guest[] = [];
+  for (const raw of profile.guests as unknown[]) {
+    if (guests.length >= MAX_GUESTS) break;
+    const guest = raw as Partial<Guest> | null;
+    if (!guest || typeof guest.id !== 'number' || !Number.isInteger(guest.id) || guest.id < 1) continue;
+    if (guests.some(g => g.id === guest.id)) continue;
+    guests.push({
+      id: guest.id,
+      name: sanitizeName(guest.name, `${sanitizeName(profile.name)} ${guests.length + 2}`),
+      want: validWant(guest.want) ?? -1,
+    });
+  }
+  return guests;
+}
+
 /** Only the host may change the room; the first writer becomes the host. */
 export function isRoomWriteAllowed(prev: SharedRoom | null, next: SharedRoom | null, writerId: string): boolean {
   if (!next || !Array.isArray(next.slots) || next.slots.length !== 4) return false;
@@ -78,7 +110,8 @@ const sameList = (a: readonly unknown[] | undefined, b: readonly unknown[]): boo
 export function reconcile(room: SharedRoom, profiles: Readonly<Record<string, Profile | null>>): SharedRoom {
   const slots = room.slots.map(s => (s ? { ...s } : null));
   const inLobby = room.phase === 'lobby';
-  const seatOf = (userId: string): number => slots.findIndex(s => s?.userId === userId);
+  // A user's own seat (their guests have seats of their own)
+  const seatOf = (userId: string): number => slots.findIndex(s => s?.userId === userId && !s.guest);
   const wasSeated = new Set(room.slots.map(s => s?.userId).filter((id): id is string => !!id));
 
   // Waiting list: keep the order in which people asked
@@ -93,6 +126,8 @@ export function reconcile(room: SharedRoom, profiles: Readonly<Record<string, Pr
       if (!slot?.userId) return;
       const profile = profiles[slot.userId];
       if (!profile || validWant(profile.want) === null) slots[i] = null;
+      // ...and guests their user took back
+      else if (slot.guest && !guestsOf(profile).some(g => g.id === slot.guest)) slots[i] = null;
     });
 
     // Those who were waiting for a seat go first
@@ -119,6 +154,27 @@ export function reconcile(room: SharedRoom, profiles: Readonly<Record<string, Pr
       if (seat < 0) {
         const target = want >= 0 && slots[want] === null ? want : slots.findIndex(s => s === null);
         if (target >= 0) slots[target] = { userId, name };
+      }
+    }
+
+    // 5. Guests, once everybody's own seat is settled; only of users who have one
+    for (const userId of order) {
+      if (seatOf(userId) < 0) {
+        slots.forEach((slot, i) => { if (slot?.userId === userId && slot.guest) slots[i] = null; });
+        continue;
+      }
+      for (const guest of guestsOf(profiles[userId])) {
+        let seat = slots.findIndex(s => s?.userId === userId && s.guest === guest.id);
+        if (seat >= 0) slots[seat]!.name = guest.name;
+        if (seat >= 0 && guest.want >= 0 && guest.want !== seat && slots[guest.want] === null) {
+          slots[guest.want] = slots[seat]!;
+          slots[seat] = null;
+          seat = guest.want;
+        }
+        if (seat < 0) {
+          const target = guest.want >= 0 && slots[guest.want] === null ? guest.want : slots.findIndex(s => s === null);
+          if (target >= 0) slots[target] = { userId, guest: guest.id, name: guest.name };
+        }
       }
     }
   }
@@ -157,13 +213,17 @@ export function planNextRound(
     if (!slot?.userId) return;
     const profile = profiles[slot.userId];
     if (profile ? validWant(profile.want) === null : departed.has(slot.userId)) slots[i] = null;
-    else if (profile) slot.name = sanitizeName(profile.name);
+    else if (profile && slot.guest) {
+      const guest = guestsOf(profile).find(g => g.id === slot.guest);
+      if (guest) slot.name = guest.name;
+      else slots[i] = null;
+    } else if (profile) slot.name = sanitizeName(profile.name);
     // Absent without a goodbye: the seat is kept for their return
   });
 
   for (const userId of room.queue ?? []) {
     const profile = profiles[userId];
-    if (!wantsNextRound(profile) || slots.some(s => s?.userId === userId)) continue;
+    if (!wantsNextRound(profile) || slots.some(s => s?.userId === userId && !s.guest)) continue;
     let target = slots.findIndex(s => s === null);
     if (target < 0) target = slots.findIndex(s => !!s?.ai);   // Humans replace bots
     if (target < 0) break;                                      // Nobody displaces a human
@@ -247,8 +307,9 @@ export function toLobbyState(
       slotIndex: i,
       peerId: entry.ai ? aiPeerId(i) : entry.userId ?? null,
       nickname: entry.name,
-      isHost: entry.userId === room.hostId,
+      isHost: entry.userId === room.hostId && !entry.guest,
       ...(entry.ai && { ai: entry.ai }),
+      ...(entry.guest && { guest: entry.guest, hostName: sanitizeName(profiles[entry.userId ?? '']?.name) }),
     };
   }) as LobbyState['slots'];
 
@@ -275,24 +336,38 @@ export function toLobbyState(
 /** Game configuration as seen by one participant. */
 export function buildGameConfig(room: SharedRoom, selfId: string): GameConfig {
   const isHost = room.hostId === selfId;
+  // Several seats on this machine share the keyboard, in the order of the seats
+  const mine = SLOT_INDEXES.filter(i => room.slots[i]?.userId === selfId);
   const players: GamePlayer[] = [];
   for (const i of SLOT_INDEXES) {
     const entry = room.slots[i];
     if (!entry) continue;
     let control: PlayerControl = { type: 'remote' };
-    if (entry.userId === selfId) control = { type: 'local', scheme: 'solo' };
+    if (entry.userId === selfId) control = { type: 'local', scheme: localScheme(mine.indexOf(i), mine.length) };
     // Bots are simulated by the host; for guests they are just remote players
     else if (entry.ai && isHost) control = { type: 'ai', difficulty: entry.ai };
     players.push({
       slotIndex: i, nickname: entry.name, color: getSlotColor(room.gameMode, i), control,
       owner: entry.userId ?? 'ai',
+      ...(entry.guest && { guest: entry.guest }),
       ...(entry.ai && { bot: entry.ai }),
     });
   }
   return { players, gameMode: room.gameMode, levelMode: room.levelMode };
 }
 
+/** The keys of the `index`-th of `count` players on one machine. */
+export function localScheme(index: number, count: number): ControlScheme {
+  return count <= 1 ? 'solo' : SHARED_SCHEMES[index] ?? 'numpad';
+}
+
+/** A user's own seat (not those of their guests). */
 export function slotOfUser(room: SharedRoom, userId: string): SlotIndex | null {
-  const index = room.slots.findIndex(s => s?.userId === userId);
+  const index = room.slots.findIndex(s => s?.userId === userId && !s.guest);
   return index >= 0 ? (index as SlotIndex) : null;
+}
+
+/** Every seat played on a user's machine: their own and their guests'. */
+export function slotsOfUser(room: SharedRoom, userId: string): SlotIndex[] {
+  return SLOT_INDEXES.filter(i => room.slots[i]?.userId === userId);
 }

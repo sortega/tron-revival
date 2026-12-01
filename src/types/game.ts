@@ -23,6 +23,8 @@ export interface GamePlayer {
   owner?: string;
   /** Set for a bot on every machine (`control` says 'ai' only where the bot runs). */
   bot?: BotDifficulty;
+  /** Network games, on the host: the owner's guest who plays this slot (design/networking.md) */
+  guest?: number;
 }
 
 /** The difficulty of a bot, undefined for a human. */
@@ -239,6 +241,8 @@ export interface TronInput {
 export interface TronInputMessage extends TronInput {
   seq: number;  // Sequence number, one per simulated guest tick
   t: number;    // Guest clock (ms) when sent; echoed back for RTT measurement
+  /** Which of the sender's seats, when their machine plays several (design/networking.md) */
+  slot?: SlotIndex;
 }
 
 // === Teleport Portal Types ===

@@ -119,7 +119,8 @@ export class SimNet {
           const at = Math.max(entry.lastUp, this.time + this.latency(link));
           entry.lastUp = at;
           const copy = { ...input };
-          this.schedule(at, () => this.hostTransport.onInput?.(slot, copy));
+          // A machine with several seats says which one the input is for
+          this.schedule(at, () => this.hostTransport.onInput?.(copy.slot ?? slot, copy));
         },
         close: () => {},
       } as GuestTransport,
