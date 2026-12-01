@@ -54,93 +54,115 @@ The previous implementation relied on the public `openrelay.metered.ca` credenti
 longer work, so any pair needing TURN silently failed. That is the root cause of "does not
 work across networks".
 
-### TURN configuration
+### TURN providers
 
-TURN costs bandwidth, so there is no dependable anonymous service; a free tier with an
-account is needed. Options evaluated:
+TURN costs bandwidth, so there is no dependable anonymous service (Google's public servers
+are STUN only): an account is needed somewhere. A relayed player costs about 30 KB/s,
+some 110–220 MB an hour depending on how the provider counts. As their sites said on
+2026-12-01:
 
-| Option | Cost | Setup | Notes |
-|--------|------|-------|-------|
-| **Cloudflare Realtime TURN** | 1 000 GB/month free | Cloudflare account + a small Worker that mints short-lived credentials (`worker/turn`) | **Chosen.** Global anycast, credentials not exposed |
-| **Metered.ca** | 500 MB–20 GB/month free | Account; REST endpoint returns ICE servers given an API key | Easiest; the API key is visible in the client (quota can be abused) |
-| Self-hosted coturn | VPS (~$5/month) | Run coturn, open UDP ports | Full control |
-| WebSocket relay fallback (e.g. PartyKit / Durable Objects) | Free tiers | Custom server code | Not P2P; only worth it if TURN proves insufficient |
+| Option | Free allowance a month | In relayed player-hours | Notes |
+|--------|------------------------|-------------------------|-------|
+| Metered free plan / Xirsys developer | 500 MB | 2–5 | Too little; Xirsys says it is a hard cap |
+| Metered Open Relay | 20 GB | 90–180 | Account and API key |
+| ExpressTURN free | 1 000 GB | 4 500–9 000 | Static user name and password; fewer locations |
+| Cloudflare Realtime TURN | 1 000 GB | 4 500–9 000 | Then $0.05/GB; no spending cap; needs a server-side token |
+| Self-hosted coturn | what the server has | — | ~$5/month; can cap the bitrate of a session and the number of sessions |
+| Twilio | none | — | $0.40/GB and up |
 
-#### What is secret, and where it lives
+Whichever it is, what the game needs is a list of ICE servers with a user name and a
+credential, and it gets them as follows.
 
-Everything in a `VITE_*` variable is **copied into the public JavaScript bundle**. A
-credential built into the game is published with it, whether it came from `.env.local` or
-from a GitHub Actions secret: the secret store hides it from the repository, not from
-whoever opens `dist/assets/index-*.js`. Static TURN credentials (`VITE_TURN_USERNAME`,
-`VITE_TURN_CREDENTIAL`) can therefore never be secret; they remain only for trying a relay
-out locally.
+### The relay is off until somebody unlocks it
 
-The deployed game uses the other way: the long-lived secret stays in a **Cloudflare
-Worker**, and the browser asks the Worker for credentials that expire.
+A relay costs its owner bandwidth, and this game has no accounts: whatever the published
+game can use, anybody who reads its JavaScript can use too. That holds for credentials
+built into the bundle (everything in a `VITE_*` variable is copied into it, whether it
+came from `.env.local` or from a CI secret) and just as much for a server that hands out
+short-lived credentials to "the game": anybody can ask it. (A Cloudflare Worker doing
+that was written and dropped for this reason.)
 
+So the relay's credentials are distributed **encrypted with a password**, and the relay
+is **off by default**:
+
+- `public/relay.lock.json` holds the ICE servers of the relay (URLs, user name,
+  credential) encrypted. It is in the repository and is published with the game; without
+  the password it is noise.
+- The owner gives the password to the people they play with. In the lobby, **USE RELAY…**
+  asks for it; with the right one the browser decrypts the credentials, keeps them
+  (`localStorage`) and reconnects to the room with the relay. **RELAY ON · turn off**
+  forgets them. Nothing is sent anywhere to check the password: a wrong one simply does
+  not decrypt.
+- Somebody who never types the password plays as before, without a relay.
+
+**Who needs to unlock it.** One side of a pair is enough: the relay gives that player an
+address on the relay, and the other player connects to that address like to any other.
+In practice the host unlocks it (every pair in a game includes the host), or the one
+player who cannot get in. `?relay=1` is different: it forces *that* browser to use
+nothing but the relay, so both sides need it unlocked.
+
+**Format.** `relay.lock.json`:
+
+```json
+{ "v": 1, "kdf": "PBKDF2-SHA256", "iterations": 600000, "salt": "…", "iv": "…", "data": "…" }
 ```
-GitHub Actions ── build (VITE_ICE_SERVERS_URL = the Worker's URL) ──► GitHub Pages
-browser ── GET /ice ──► Worker ── Bearer <TURN key token> ──► Cloudflare Realtime TURN
-browser ◄── { iceServers } good for 4 hours ──┘
-```
 
-| Value | Secret? | Lives in |
-|-------|---------|----------|
-| TURN key **API token** (long-lived) | yes | A secret of the Worker (`wrangler secret put TURN_KEY_API_TOKEN`). Never in git, in GitHub or in the bundle |
-| TURN key id | no | `worker/turn/wrangler.toml` |
-| Cloudflare API token that deploys the Worker | yes | GitHub Actions secret `CLOUDFLARE_API_TOKEN`, read only by the `worker` job |
-| The Worker's URL | no | GitHub Actions **variable** `VITE_ICE_SERVERS_URL`, built into the bundle |
-| The credentials the Worker hands out | for 4 hours | The browser's memory |
+The key is derived from the password with PBKDF2-HMAC-SHA-256 (600 000 rounds, 16 random
+bytes of salt); the JSON of the ICE servers is encrypted with AES-256-GCM (12 random
+bytes of IV), whose tag is what tells a wrong password or a damaged file from the right
+one. All of it is WebCrypto, in the browser and in the script that makes the file
+(`src/network/relayVault.ts`). WebCrypto needs a secure context: HTTPS or localhost,
+which WebRTC across networks needs anyway.
 
-**The Worker** (`worker/turn/`, `handle` in `src/handler.ts`): `GET /ice` asks Cloudflare
-for ICE servers for its key
-(`POST https://rtc.live.cloudflare.com/v1/turn/keys/<id>/credentials/generate-ice-servers`,
-`{ "ttl": 14400 }`) and passes them on, without the port 53 addresses that browsers
-block. A failure upstream is a 502 and the game carries on with STUN only
-(`src/network/ice.ts` already falls back, after 4 s at most).
+**What this protects, and what it does not.**
 
-**What this protects and what it does not.** The token cannot be read by anybody. The
-Worker itself is public, though: it answers only requests whose `Origin` is the game's
-(`ALLOWED_ORIGINS`: the published site and local development) and sets CORS for those
-only, which keeps other websites from using the relay from a browser — a script can send
-any `Origin` it likes. Against that there are the 4 hours of the credentials, Cloudflare's
-free allowance (1 000 GB a month) and the dashboard: a key can be revoked and replaced
-(`wrangler secret put` again, new id in `wrangler.toml`) without rebuilding the game.
-A static site without accounts cannot do better.
+- The file is public, so the password can be guessed **offline**, as fast as the guesser
+  can compute: 600 000 rounds make each guess cost a good fraction of a second of one
+  core, which defeats nothing by itself. The password must be long — a sentence of four
+  or five unrelated words, not a name and a year.
+- Everybody who has the password has the relay's credentials, for good: they are the
+  static ones of the relay account. Trust goes as far as the password does.
+- **Changing the locks**: change the credential at the relay provider, make the file again
+  with a new password (`npm run relay:lock`), publish. Browsers that unlocked the old file
+  notice that the file changed, forget what they had and ask again.
+- The cost stays bounded by the provider in any case: choose one whose free allowance
+  stops rather than bills ("TURN providers" above), and give it no payment method.
+
+**The lobby says which it is**: no relay published (the warning that some players may be
+unable to connect, as before); a relay that is locked (the same warning and the button);
+a relay in use.
 
 #### Setting it up (once, by the owner)
 
-1. Cloudflare dashboard → Realtime → TURN → create a TURN key. Put its **id** in
-   `worker/turn/wrangler.toml` (`TURN_KEY_ID`); keep its **API token** for step 3.
-2. Cloudflare → My Profile → API Tokens → create one from the "Edit Cloudflare Workers"
-   template → GitHub repository → Settings → Secrets and variables → Actions → new
-   **secret** `CLOUDFLARE_API_TOKEN`.
-3. `cd worker/turn && npm install && npx wrangler deploy`, then
-   `npx wrangler secret put TURN_KEY_API_TOKEN` and paste the token of step 1 (it goes
-   straight to Cloudflare).
-4. The deploy prints the Worker's address. GitHub → the same page → **Variables** → new
-   variable `VITE_ICE_SERVERS_URL` = `https://teratron-turn.<account>.workers.dev/ice`.
-5. GitHub → Settings → Pages → Source: **GitHub Actions**.
-6. `npm run deploy` (Actions → Deploy). Open the game with `?relay=1` in two tabs: if they
-   connect, the relay works.
+1. Get TURN credentials: an account at a provider, or a coturn of one's own.
+2. Write them to `relay.json` (git-ignored), as the provider gives them or as
+   `RTCIceServer` objects:
+   ```json
+   [{ "urls": ["turn:relay.example.com:3478", "turns:relay.example.com:5349"], "username": "…", "credential": "…" }]
+   ```
+3. `npm run relay:lock -- relay.json` asks for a password twice and writes
+   `public/relay.lock.json`. Commit and publish it. Delete `relay.json`.
+4. Open the game, USE RELAY…, the password; then `?relay=1` in two tabs (both unlocked):
+   if they connect, the relay works.
 
 #### Development
 
-The same variables in `.env.local` (see `.env.example`):
+Build-time variables in `.env.local` (see `.env.example`) still add a relay without any
+password, for trials on one's own machine — never in a published build, where they would
+be public (the Deploy workflow refuses to build with them):
 
 ```
-# The Worker (the published one answers http(s)://localhost:3000 too), or `wrangler dev`
-VITE_ICE_SERVERS_URL=https://teratron-turn.<account>.workers.dev/ice
-# Static credentials: for local trials only, they end up in the bundle
 VITE_TURN_URLS=turn:turn.example.com:3478?transport=udp
 VITE_TURN_USERNAME=user
 VITE_TURN_CREDENTIAL=secret
+# or an endpoint returning RTCIceServer objects
+VITE_ICE_SERVERS_URL=https://example.com/ice
 ```
 
-`src/network/ice.ts` resolves these (fetching the URL when given, with a timeout and a
-fallback to STUN-only) before joining a room. If no TURN is configured the lobby says so,
-and a failed peer connection reports whether TURN was available
-(`peer-connect-failed`, `turnConfigured`).
+`src/network/ice.ts` puts together what there is — an unlocked relay, the variables —
+before joining a room (with a timeout and a fallback to STUN only). A failed peer
+connection reports whether a relay was available (`peer-connect-failed`,
+`turnConfigured`).
 
 `?relay=1` forces `iceTransportPolicy: 'relay'`, so the TURN path can be verified with two
 tabs on one machine — if the game connects with `?relay=1` on both sides, it will connect

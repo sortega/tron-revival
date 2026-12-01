@@ -1,5 +1,7 @@
 // ICE / TURN configuration. See design/networking.md ("Connectivity").
 
+import { unlockedRelay } from './relay';
+
 export interface IceSetup {
   /** TURN servers to add to Trystero's default STUN servers. */
   turnConfig: { urls: string | string[]; username?: string; credential?: string }[];
@@ -20,8 +22,8 @@ function staticTurn(): IceSetup['turnConfig'] {
   return [{ urls, username: env.VITE_TURN_USERNAME, credential: env.VITE_TURN_CREDENTIAL }];
 }
 
-// Keep only well-formed TURN entries from a credentials endpoint
-function parseIceServers(json: unknown): IceSetup['turnConfig'] {
+// Keep only well-formed TURN entries from a credentials endpoint or an unlocked relay
+export function parseIceServers(json: unknown): IceSetup['turnConfig'] {
   const list = Array.isArray(json) ? json : (json as { iceServers?: unknown })?.iceServers;
   const entries = Array.isArray(list) ? list : list ? [list] : [];
   const result: IceSetup['turnConfig'] = [];
@@ -40,7 +42,7 @@ function parseIceServers(json: unknown): IceSetup['turnConfig'] {
 
 let cached: Promise<IceSetup> | null = null;
 
-/** Resolve the TURN configuration (static env vars and/or a credentials endpoint). */
+/** Resolve the TURN configuration (an unlocked relay, static env vars, a credentials endpoint). */
 export function loadIceSetup(): Promise<IceSetup> {
   cached ??= (async () => {
     let turnConfig = staticTurn();
@@ -56,6 +58,13 @@ export function loadIceSetup(): Promise<IceSetup> {
       } catch (err) {
         console.warn('[ice] Could not load TURN credentials; continuing without them:', err);
       }
+    }
+    // The published relay, if this browser has unlocked it with its password
+    try {
+      const unlocked = await unlockedRelay();
+      if (unlocked) turnConfig = [...turnConfig, ...parseIceServers(JSON.parse(unlocked))];
+    } catch (err) {
+      console.warn('[ice] Could not use the unlocked relay:', err);
     }
     return { turnConfig, forceRelay: isRelayForced() };
   })();

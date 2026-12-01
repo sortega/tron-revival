@@ -49,8 +49,9 @@ The HTTPS certificates are optional: without `.certs/` the dev server uses plain
 ### Multiplayer across networks (TURN)
 
 Direct peer-to-peer connections fail for roughly 10–15 % of player pairs (mobile data,
-strict firewalls). To cover them the game needs a TURN relay: see
-[design/networking.md](./design/networking.md) (`.env.example` for local trials).
+strict firewalls). To cover them the game can use a TURN relay, off until somebody types
+its password in the lobby: see [design/networking.md](./design/networking.md)
+(`.env.example` for local trials).
 The lobby warns when no TURN server is configured.
 
 Debug switches (URL parameters): `?lag=120&jitter=40` adds artificial latency,
@@ -62,7 +63,6 @@ Debug switches (URL parameters): `?lag=120&jitter=40` adds artificial latency,
 
 ```bash
 npm run deploy          # Starts the Deploy workflow for main, as pushed (needs the gh CLI)
-npm run deploy:worker   # The same, and also deploys the TURN credentials Worker
 ```
 
 The **Deploy** workflow (`.github/workflows/deploy.yml`, also under Actions → Deploy → Run
@@ -72,10 +72,11 @@ workflow) builds the game and publishes it to GitHub Pages:
 ### First-time setup
 
 1. Settings → Pages → Source: **GitHub Actions**.
-2. For players behind strict networks, set up the TURN relay: a Cloudflare TURN key, the
-   Worker in `worker/turn` and two values in the repository's Actions settings. The steps,
-   and why no secret ends up in the published game, are in
-   [design/networking.md](./design/networking.md) ("TURN configuration").
+2. For players behind strict networks, publish a TURN relay locked with a password:
+   `npm run relay:lock -- relay.json` writes `public/relay.lock.json`, and whoever has
+   the password switches the relay on in the lobby. See
+   [design/networking.md](./design/networking.md) ("The relay is off until somebody
+   unlocks it").
 
 `npm run deploy:branch` is the old way: it builds locally and pushes to the `gh-pages`
 branch, for a repository whose Pages source is still "Deploy from a branch".

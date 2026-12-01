@@ -157,6 +157,13 @@ body:has(.menu-background) .menu-stage::before {
 .lobby-title { margin-bottom: 1rem; }
 .lobby-status { text-align: center; color: #ff0; margin-bottom: 0.5rem; }
 .lobby-notice { text-align: center; color: #fa0; font-size: 0.85rem; min-height: 1.2em; }
+/* The password-locked relay (design/networking.md) */
+.lobby-relay { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; justify-content: center; min-height: 0; }
+.lobby-relay:empty { display: none; }
+.lobby-relay-on { color: #0c8; font-size: 0.8rem; }
+.lobby-relay-form { display: flex; gap: 0.4rem; align-items: center; justify-content: center; width: 100%; }
+.lobby-relay-form input { flex: 1; min-width: 0; max-width: 16rem; padding: 0.3rem 0.5rem; }
+.lobby-relay-error { width: 100%; text-align: center; color: #f44; font-size: 0.8rem; min-height: 1.1em; }
 .lobby-grid {
   flex: 1; display: grid; grid-template-columns: 250px 350px 300px; gap: 1rem;
   max-width: 1200px; margin: 0 auto; width: 100%; justify-content: center;

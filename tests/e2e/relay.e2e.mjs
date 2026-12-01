@@ -1,0 +1,103 @@
+// End-to-end check of the password-locked relay (design/networking.md, "The relay is off
+// until somebody unlocks it"), in a headless Chrome: the lobby offers a published relay,
+// a wrong password does nothing, the right one switches it on across the reload, and it
+// can be switched off. Needs internet (the room's signaling), like network.e2e.mjs.
+//
+//   npm run test:e2e:relay
+
+import { chromium } from 'playwright-core';
+import { createServer } from 'vite';
+
+const steps = [];
+let failed = false;
+function check(name, ok, detail = '') {
+  steps.push({ name, ok });
+  console.log(`${ok ? '  ok ' : 'FAIL '} ${name}${detail ? ` — ${detail}` : ''}`);
+  if (!ok) failed = true;
+}
+
+const server = await createServer({ server: { port: 0, strictPort: false, https: false, host: '127.0.0.1' }, logLevel: 'error' });
+await server.listen();
+const baseUrl = `http://127.0.0.1:${server.httpServer.address().port}${server.config.base}?menubg=0`;
+
+// A lock file made with the game's own code
+const { lockRelay } = await server.ssrLoadModule('/src/network/relayVault.ts');
+const PASSWORD = 'four unrelated words here';
+const ICE = [{ urls: ['turn:relay.example.com:3478?transport=udp'], username: 'someone', credential: 'something' }];
+const lock = await lockRelay(JSON.stringify(ICE), PASSWORD);
+
+const browser = await chromium.launch({ channel: 'chrome', headless: true });
+const errors = [];
+const inLobby = (page) => page.waitForSelector('#startGameBtn', { timeout: 60000 });
+const notice = (page) => page.textContent('#lobbyNotice');
+
+try {
+  // --- No relay published: the lobby is as it was ---
+  const plain = await browser.newPage({ viewport: { width: 1200, height: 800 } });
+  await plain.goto(baseUrl);
+  await plain.click('#networkGameBtn');
+  await plain.click('#createRoomBtn');
+  await inLobby(plain);
+  check('without a lock file the lobby offers nothing', (await plain.locator('#relayBox *').count()) === 0 && (await notice(plain)).includes('No TURN relay configured'), await notice(plain));
+  await plain.close();
+
+  // --- A relay is published ---
+  const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
+  page.on('pageerror', e => errors.push(e.message));
+  await page.route('**/relay.lock.json', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify(lock) }));
+  await page.goto(baseUrl);
+  await page.click('#networkGameBtn');
+  await page.click('#createRoomBtn');
+  await inLobby(page);
+  await page.waitForSelector('#relayAsk', { timeout: 10000 });
+  check('a published relay is off, and the lobby says so', (await notice(page)).includes('The relay is off'), await notice(page));
+  const code = (await page.textContent('#roomCode')).trim();
+  const file = JSON.stringify(lock);
+  check('the published file shows nothing of the relay', !file.includes('relay.example.com') && !file.includes('something'));
+
+  await page.click('#relayAsk');
+  await page.fill('#relayPassword', 'not the password');
+  await page.click('#relayOk');
+  await page.waitForFunction(() => document.getElementById('relayError')?.textContent.includes('Wrong password'), null, { timeout: 20000 });
+  check('a wrong password opens nothing', await page.evaluate(() => localStorage.getItem('teratron-relay')) === null);
+
+  await page.fill('#relayPassword', PASSWORD);
+  await Promise.all([page.waitForNavigation({ timeout: 30000 }), page.press('#relayPassword', 'Enter')]);
+  await inLobby(page);
+  await page.waitForSelector('#relayOff', { timeout: 10000 });
+  const text = await notice(page);
+  check('the right password switches the relay on, in the same room', (await page.textContent('#roomCode')).trim() === code && !/relay is off|No TURN/.test(text), `${code} · "${text}"`);
+  const used = await page.evaluate(() => JSON.parse(JSON.parse(localStorage.getItem('teratron-relay')).ice));
+  check('the browser has the credentials of the relay', used[0].username === 'someone' && used[0].credential === 'something');
+
+  // --- The locks are changed: what the browser had is forgotten ---
+  const again = await lockRelay(JSON.stringify(ICE), 'another password entirely');
+  await page.unroute('**/relay.lock.json');
+  await page.route('**/relay.lock.json', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify(again) }));
+  await page.reload();
+  await inLobby(page);
+  await page.waitForSelector('#relayAsk', { timeout: 10000 });
+  check('a new lock file asks for its password again', await page.evaluate(() => localStorage.getItem('teratron-relay')) === null);
+
+  // --- On, then off ---
+  await page.click('#relayAsk');
+  await page.fill('#relayPassword', 'another password entirely');
+  await Promise.all([page.waitForNavigation({ timeout: 30000 }), page.click('#relayOk')]);
+  await inLobby(page);
+  await page.waitForSelector('#relayOff', { timeout: 10000 });
+  await Promise.all([page.waitForNavigation({ timeout: 30000 }), page.click('#relayOff')]);
+  await inLobby(page);
+  await page.waitForSelector('#relayAsk', { timeout: 10000 });
+  check('turning it off forgets the credentials', await page.evaluate(() => localStorage.getItem('teratron-relay')) === null && (await notice(page)).includes('The relay is off'));
+
+  check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+} catch (err) {
+  check('completed without exceptions', false, String(err).split('\n')[0]);
+  if (errors.length) console.log('page errors:', errors.slice(0, 5));
+} finally {
+  await browser.close();
+  await server.close();
+}
+
+console.log(`\n${steps.filter(s => s.ok).length}/${steps.length} checks passed`);
+process.exit(failed ? 1 : 0);

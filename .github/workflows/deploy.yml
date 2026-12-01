@@ -1,16 +1,12 @@
 name: Deploy
 
-# Publishes the game to GitHub Pages and, when asked, the Worker that hands out TURN
-# credentials. Run by hand: Actions → Deploy → Run workflow, or `npm run deploy`.
-# See design/networking.md ("TURN configuration") for what is secret and what is not.
+# Publishes the game to GitHub Pages. Run by hand: Actions → Deploy → Run workflow, or
+# `npm run deploy`. No secret is involved: the relay's credentials travel encrypted, in
+# public/relay.lock.json (design/networking.md, "The relay is off until somebody unlocks
+# it").
 
 on:
   workflow_dispatch:
-    inputs:
-      worker:
-        description: Also deploy the TURN credentials Worker (worker/turn)
-        type: boolean
-        default: false
 
 concurrency:
   group: deploy
@@ -35,40 +31,18 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
-      # Everything in a VITE_* variable ends up in the public bundle. The URL of the
-      # Worker is public anyway; static TURN credentials must never be built in here.
+      # Everything in a VITE_* variable ends up in the public bundle: TURN credentials
+      # must never be built in here.
       - name: No secrets in the build
         run: |
-          if [ -n "${VITE_TURN_URLS:-}${VITE_TURN_USERNAME:-}${VITE_TURN_CREDENTIAL:-}" ]; then
-            echo "::error::Static TURN credentials (VITE_TURN_*) would be published with the bundle. Use VITE_ICE_SERVERS_URL."
+          if [ -n "${VITE_TURN_URLS:-}${VITE_TURN_USERNAME:-}${VITE_TURN_CREDENTIAL:-}${VITE_ICE_SERVERS_URL:-}" ]; then
+            echo "::error::TURN settings in VITE_* variables would be published with the bundle. Lock them instead: npm run relay:lock"
             exit 1
           fi
       - run: npm run build
-        env:
-          # A repository *variable*, not a secret: https://<worker>.workers.dev/ice
-          VITE_ICE_SERVERS_URL: ${{ vars.VITE_ICE_SERVERS_URL }}
-      - name: Say whether the game has a relay
-        run: |
-          if [ -z "${{ vars.VITE_ICE_SERVERS_URL }}" ]; then
-            echo "::warning::VITE_ICE_SERVERS_URL is not set: this build has no TURN relay."
-          fi
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
       - id: pages
         uses: actions/deploy-pages@v4
-
-  worker:
-    if: ${{ inputs.worker }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-      - uses: cloudflare/wrangler-action@v3
-        with:
-          # The only secret this repository holds: a Cloudflare API token that may edit
-          # Workers. The TURN key's token is not here: it is a secret of the Worker itself.
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          workingDirectory: worker/turn

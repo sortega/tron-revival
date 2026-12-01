@@ -199,8 +199,8 @@ See [networking.md](./networking.md).
 `npm run build` produces static files (`dist/`). They are published to GitHub Pages by
 the **Deploy** workflow (`.github/workflows/deploy.yml`), run by hand: `npm run deploy`
 starts it for `main` as pushed (`gh workflow run`), or Actions → Deploy → Run workflow.
-The workflow builds with the address of the TURN credentials Worker and can deploy that
-Worker too (`worker/turn`, the "worker" checkbox or `npm run deploy:worker`); what is
-secret in all this and where it lives is in networking.md, "TURN configuration".
+No secret is involved in a deploy: the relay's credentials are published encrypted with
+a password (`public/relay.lock.json`, made with `npm run relay:lock`; networking.md, "The
+relay is off until somebody unlocks it").
 `npm run deploy:branch` is the old way (build here, push to the `gh-pages` branch), for a
 repository whose Pages still read that branch.

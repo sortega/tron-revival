@@ -15,6 +15,8 @@ import type { GameSession } from '../game/session/GameSession';
 import { createHostSession } from '../game/session/WorkerHostSession';
 import { GuestSession } from '../game/session/GuestSession';
 import { escapeHtml } from '../util/html';
+import { disableRelay, enableRelay, relayState } from '../network/relay';
+import type { RelayState } from '../network/relay';
 import { qrSvg } from '../util/qr';
 import { uniqueNamesGenerator, adjectives, animals } from 'unique-names-generator';
 
@@ -69,6 +71,7 @@ export class NetworkLobby implements Screen {
           <h1 class="ui-title lobby-title">LOBBY</h1>
           <div id="connectionStatus" class="lobby-status"></div>
           <div id="lobbyNotice" class="lobby-notice"></div>
+          <div id="relayBox" class="lobby-relay"></div>
         </div>
         <div class="lobby-grid">
           <div id="settingsPanel" class="ui-panel lobby-panel lobby-side"></div>
@@ -78,6 +81,7 @@ export class NetworkLobby implements Screen {
       </div>
     `;
     this.buildSettingsPanel();
+    void this.loadRelay();
     this.buildChatPanel();
     // The on-screen keyboard shrinks the visual viewport
     window.visualViewport?.addEventListener('resize', this.onViewportResize);
@@ -151,9 +155,70 @@ export class NetworkLobby implements Screen {
     const hints: string[] = [];
     if (this.notice) hints.push(this.notice);
     if (status === 'ready' && !this.room.hasTurn()) {
-      hints.push('No TURN relay configured: players on mobile data or strict networks may be unable to connect.');
+      hints.push(this.relay === 'locked'
+        ? 'The relay is off: players on mobile data or strict networks may be unable to connect.'
+        : 'No TURN relay configured: players on mobile data or strict networks may be unable to connect.');
     }
     noticeEl.textContent = hints.join(' ');
+  }
+
+  // The password-locked relay (design/networking.md, "The relay is off until somebody
+  // unlocks it"). Built when its state is known and when it changes, not on every change
+  // of the room: it has a text field.
+  private relay: RelayState = 'none';
+
+  private async loadRelay(): Promise<void> {
+    this.relay = await relayState();
+    this.renderRelay();
+    this.renderStatus();
+  }
+
+  private renderRelay(asking = false, error = ''): void {
+    const box = document.getElementById('relayBox');
+    if (!box) return;
+    if (this.relay === 'none') {
+      box.innerHTML = '';
+    } else if (this.relay === 'on') {
+      box.innerHTML = `<span class="lobby-relay-on">RELAY ON</span>
+        <button id="relayOff" class="ui-btn ui-btn-sm ui-btn-red">turn off</button>`;
+    } else if (!asking) {
+      box.innerHTML = `<button id="relayAsk" class="ui-btn ui-btn-sm ui-btn-teal">USE RELAY…</button>`;
+    } else {
+      box.innerHTML = `
+        <form id="relayForm" class="lobby-relay-form">
+          <input id="relayPassword" class="ui-input" type="password" placeholder="Relay password" aria-label="Relay password"
+            autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" />
+          <button id="relayOk" class="ui-btn ui-btn-sm ui-btn-green" type="submit">OK</button>
+          <button id="relayCancel" class="ui-btn ui-btn-sm ui-btn-red" type="button">✕</button>
+        </form>
+        <div id="relayError" class="lobby-relay-error">${escapeHtml(error)}</div>`;
+    }
+    document.getElementById('relayAsk')?.addEventListener('click', () => {
+      this.renderRelay(true);
+      document.getElementById('relayPassword')?.focus();
+    });
+    document.getElementById('relayCancel')?.addEventListener('click', () => this.renderRelay());
+    document.getElementById('relayOff')?.addEventListener('click', () => {
+      disableRelay();
+      // The connections of the room were made with the relay: start them again without
+      window.location.reload();
+    });
+    document.getElementById('relayForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const field = document.getElementById('relayPassword') as HTMLInputElement | null;
+      const ok = document.getElementById('relayOk') as HTMLButtonElement | null;
+      if (!field || !field.value || !ok) return;
+      ok.disabled = true;
+      ok.textContent = '…';
+      void enableRelay(field.value).then((opened) => {
+        // The room is joined again with the relay (the tab remembers the room)
+        if (opened) window.location.reload();
+        else {
+          this.renderRelay(true, window.isSecureContext ? 'Wrong password' : 'The relay needs HTTPS');
+          document.getElementById('relayPassword')?.focus();
+        }
+      });
+    });
   }
 
   // The side panel is built once: the nickname field, the room code and the QR code
