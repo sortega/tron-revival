@@ -152,8 +152,8 @@ this machine** (control type `local`; nothing for bots, remote players or specta
 - three arcs in the player's colour going round the head (3/4 of a turn per second,
   radius breathing between 12 and 18 px), with a white arrowhead on the side it will
   drive off to;
-- the player's **name** (the one given in the local set-up or the network nickname; the
-  colour of the slot if none was given), also when only one person plays here;
+- `YOU` when one person plays on this machine; with several, each player's **name** (the
+  one given in the local set-up, or the colour of the slot if none was given);
 - on the desktop layout only, the keys of that player's scheme (`← →` / `↑ or Space`, or the two
   lines of the solo scheme). The phone layout has its controls on screen already;
 - `PAD N` if a gamepad drives that player.
