@@ -4,6 +4,7 @@ import type { GameMode, LevelMode, SlotIndex } from '../types/lobby';
 import { getSlotColor, getSlotColorName } from '../types/lobby';
 import type { BotDifficulty, ControlScheme, GameConfig, GamePlayer } from '../types/game';
 import { SHARED_SCHEMES } from './input/controlSchemes';
+import { sanitizeName } from '../network/roomLogic';
 
 export type LocalSlotKind = 'off' | 'human' | `ai-${BotDifficulty}`;
 
@@ -19,6 +20,8 @@ export interface LocalSetupState {
   slots: [LocalSlotKind, LocalSlotKind, LocalSlotKind, LocalSlotKind];
   gameMode: GameMode;
   levelMode: LevelMode;
+  /** Names of the humans, by slot; empty or missing = the name of the slot's colour */
+  names?: string[];
   /** Gamepads given by hand to a slot, or to nobody: by `Gamepad.index` (design/gamepad.md) */
   pads?: Record<number, SlotIndex | null>;
 }
@@ -46,6 +49,12 @@ export function canStartLocal(setup: LocalSetupState): boolean {
   return setup.gameMode === 'team' ? active === 4 : active >= 2;
 }
 
+/** What a human in a slot is called when they give no name: the slot's colour. */
+export function defaultName(gameMode: GameMode, slot: SlotIndex): string {
+  const colorName = getSlotColorName(gameMode, slot);
+  return gameMode === 'team' ? `${colorName} ${slot < 2 ? 1 : 2}` : colorName;
+}
+
 /** Build the game configuration for a local setup. */
 export function buildLocalConfig(setup: LocalSetupState): GameConfig {
   const schemes = assignSchemes(setup.slots);
@@ -53,11 +62,10 @@ export function buildLocalConfig(setup: LocalSetupState): GameConfig {
   for (const slot of SLOTS) {
     const kind = setup.slots[slot]!;
     if (kind === 'off') continue;
-    const colorName = getSlotColorName(setup.gameMode, slot);
-    const base = setup.gameMode === 'team' ? `${colorName} ${slot < 2 ? 1 : 2}` : colorName;
+    const base = defaultName(setup.gameMode, slot);
     players.push({
       slotIndex: slot,
-      nickname: kind === 'human' ? base : `${base} Bot`,
+      nickname: kind === 'human' ? sanitizeName(setup.names?.[slot], base) : `${base} Bot`,
       color: getSlotColor(setup.gameMode, slot),
       control: kind === 'human'
         ? { type: 'local', scheme: schemes.get(slot)! }

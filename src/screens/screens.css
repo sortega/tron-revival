@@ -127,6 +127,11 @@ body:has(.menu-background) .menu-stage {
 .setup-seat { padding: 0.6rem; }
 .setup-mode { margin-top: 1rem; }
 .setup-seat-detail { flex: 1; min-width: 0; color: #888; font-size: 0.85rem; }
+/* A human: the name beside the kind, the keys and the pads on a line below */
+.setup-seat-human { flex-wrap: wrap; row-gap: 0.4rem; }
+.setup-name { flex: 1; min-width: 0; width: 0; }
+.setup-name::placeholder { color: #366; }
+.setup-seat-human .setup-seat-detail { flex-basis: 100%; padding-left: calc(20px + 0.75rem); }
 .setup-pads { margin-top: 0.5rem; padding: 0.4rem 0.75rem; min-height: 2.4rem; color: #888; font-size: 0.8rem;
   border: 1px dashed transparent; border-radius: 4px; }
 /* Gamepads as chips to drag onto a player (design/gamepad.md) */

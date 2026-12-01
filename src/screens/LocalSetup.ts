@@ -10,7 +10,8 @@ import { assignPads, padInput } from '../game/input/gamepad';
 import { readPads } from '../game/input/InputManager';
 import { escapeHtml } from '../util/html';
 import type { SlotIndex } from '../types/lobby';
-import { SLOTS, SLOT_KINDS, assignSchemes, buildLocalConfig, canStartLocal, defaultLocalSetup } from '../game/localSetup';
+import { SLOTS, SLOT_KINDS, assignSchemes, buildLocalConfig, canStartLocal, defaultLocalSetup, defaultName } from '../game/localSetup';
+import { MAX_NAME_LENGTH } from '../network/roomLogic';
 import type { LocalSetupState, LocalSlotKind } from '../game/localSetup';
 import { createHostSession } from '../game/session/WorkerHostSession';
 
@@ -28,6 +29,7 @@ function loadSetup(): LocalSetupState {
           gameMode: parsed.gameMode === 'team' ? 'team' : 'ffa',
           levelMode: normalizeLevelMode(parsed.levelMode),
           pads: loadPadChoices(parsed.pads),
+          names: SLOTS.map(slot => (Array.isArray(parsed.names) && typeof parsed.names[slot] === 'string' ? parsed.names[slot] : '')),
         };
       }
     }
@@ -85,12 +87,15 @@ export class LocalSetup implements Screen {
       const chips = (padsBySlot.get(slot) ?? []).map(chip).join('');
       const detail = kind === 'human' && scheme ? `${CONTROL_SCHEMES[scheme].label} ${chips}` : '';
       return `
-        <div class="ui-seat setup-seat" ${kind === 'human' ? `data-pad-drop="${slot}"` : ''}>
+        <div class="ui-seat setup-seat ${kind === 'human' ? 'setup-seat-human' : ''}" ${kind === 'human' ? `data-pad-drop="${slot}"` : ''}>
           <div class="ui-seat-dot" style="background: ${color};
                       box-shadow: ${kind === 'off' ? 'none' : `0 0 8px ${color}`}; opacity: ${kind === 'off' ? 0.3 : 1};"></div>
           <select id="slotKind${slot}" class="ui-select">
             ${SLOT_KINDS.map(k => `<option value="${k.kind}" ${k.kind === kind ? 'selected' : ''}>${k.label}</option>`).join('')}
           </select>
+          ${kind === 'human' ? `<input id="slotName${slot}" class="ui-input setup-name" type="text" maxlength="${MAX_NAME_LENGTH}"
+            value="${escapeHtml(setup.names?.[slot] ?? '')}" placeholder="${escapeHtml(defaultName(setup.gameMode, slot))}" aria-label="Name"
+            autocapitalize="words" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="done" />` : ''}
           <div class="setup-seat-detail">${detail}</div>
         </div>`;
     }).join('');
@@ -134,6 +139,17 @@ export class LocalSetup implements Screen {
         setup.slots[slot] = (e.target as HTMLSelectElement).value as LocalSlotKind;
         this.update();
       });
+    }
+    // Names are saved as they are typed, without drawing again (the field keeps the focus)
+    for (const slot of SLOTS) {
+      const field = document.getElementById(`slotName${slot}`) as HTMLInputElement | null;
+      field?.addEventListener('input', () => {
+        const names = SLOTS.map(i => setup.names?.[i] ?? '');
+        names[slot] = field.value;
+        setup.names = names;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(setup));
+      });
+      field?.addEventListener('keydown', (e) => { if (e.key === 'Enter') field.blur(); });
     }
     document.getElementById('ffaBtn')?.addEventListener('click', () => { setup.gameMode = 'ffa'; this.update(); });
     document.getElementById('teamBtn')?.addEventListener('click', () => { setup.gameMode = 'team'; this.update(); });
@@ -197,12 +213,12 @@ export class LocalSetup implements Screen {
     }
   }
 
-  // Pads came or went: draw again (not while a list is open or a chip is dragged, which
-  // that would break). Otherwise light the chips of the pads being pressed
+  // Pads came or went: draw again (not while a list is open, a name is being typed or a
+  // chip is dragged, which that would break). Otherwise light the chips of the pads being pressed
   private pollPads(): void {
     const pads = readPads();
     if (pads.map(p => p.index).join() !== this.padKey) {
-      if (!this.draggingPad && document.activeElement?.tagName !== 'SELECT') this.render();
+      if (!this.draggingPad && !['SELECT', 'INPUT'].includes(document.activeElement?.tagName ?? '')) this.render();
       return;
     }
     for (const pad of pads) {

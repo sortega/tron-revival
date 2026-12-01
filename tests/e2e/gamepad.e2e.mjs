@@ -77,11 +77,24 @@ try {
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('teratron-local-setup')).pads);
   check('the choices are remembered', stored[1] === 2 && stored[2] === 0, JSON.stringify(stored));
 
+  // Names (design/local-and-ai.md): typed in the row, kept while typing, remembered
+  const nameField = page.locator('#slotName0');
+  check('a human row has a name field showing the colour name, a bot row has none',
+    (await nameField.getAttribute('placeholder')) === 'Red' && (await page.locator('#slotName1').count()) === 0);
+  await nameField.click();
+  await page.keyboard.type('  Ana  <b>', { delay: 20 });
+  check('the field keeps the focus and the text while typing',
+    (await nameField.inputValue()) === '  Ana  <b>' && await page.evaluate(() => document.activeElement?.id === 'slotName0'));
+  check('the name is remembered', await page.evaluate(() => JSON.parse(localStorage.getItem('teratron-local-setup')).names[0]) === '  Ana  <b>');
+  await page.keyboard.press('Enter');
+
   // From here on the first human (slot 0) has the second fake pad, and the other the first
   await page.click('#startBtn');
   await page.waitForFunction(() => window.__teratron?.view());
   const hint = await page.textContent('#controlsHint');
-  check('controls hint names the pads', /Red:.*pad 3.*Blue:.*pad 2/.test(hint), hint);
+  check('controls hint names the pads', /pad 3.*Blue:.*pad 2/.test(hint), hint);
+  const called = await page.evaluate(() => window.__teratron.config.players.map(p => p.nickname));
+  check('the game calls the players by their names, tidied up', called.join() === 'Ana <b>,Blue' && hint.startsWith('Ana <b>:'), `${called.join()} · ${hint}`);
   const fake = pads;
   pads = (first, second) => fake(second, first);
 

@@ -98,6 +98,16 @@ describe('local setup', () => {
     expect(canStartLocal({ slots: ['human', 'ai-hard', 'ai-easy', 'off'], gameMode: 'team', levelMode: 'cycle' })).toBe(false);
   });
 
+  it('calls humans by the name they gave, and by the colour of the slot otherwise', () => {
+    const names = ['  Ana   María  ', '', 'x'.repeat(40), 'Bot name ignored'];
+    const config = buildLocalConfig({ slots: ['human', 'human', 'human', 'ai-easy'], gameMode: 'ffa', levelMode: 'blank', names });
+    expect(config.players.map(p => p.nickname)).toEqual(['Ana María', 'Green', 'x'.repeat(24), 'Yellow Bot']);
+    const blank = buildLocalConfig({ slots: ['human', 'ai-easy', 'human', 'human'], gameMode: 'team', levelMode: 'blank', names: ['   ', 'Zoe', 'Zoe', 'Zoe'] });
+    expect(blank.players.map(p => p.nickname)).toEqual(['Purple 1', 'Brown 1 Bot', 'Zoe', 'Zoe']);
+    // A set-up saved before there were names
+    expect(buildLocalConfig({ slots: ['human', 'ai-easy', 'off', 'off'], gameMode: 'ffa', levelMode: 'blank' }).players[0]!.nickname).toBe('Red');
+  });
+
   it('builds a game config', () => {
     const config = buildLocalConfig({ slots: ['human', 'off', 'ai-hard', 'off'], gameMode: 'ffa', levelMode: 'bus' });
     expect(config.players.map(p => p.slotIndex)).toEqual([0, 2]);

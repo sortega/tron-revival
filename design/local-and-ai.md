@@ -167,6 +167,15 @@ Main menu → **LOCAL GAME** opens a setup screen:
 
 - Four slot rows (slot colours as in network games). Each slot is one of
   `Off` · `Human` (+ control scheme) · `AI Easy` · `AI Normal` · `AI Hard`.
+- **Names**: the row of a human has a text field for their name. Left empty, the player
+  is called after the slot's colour as before (`Red`; `Purple 1` in teams), which is what
+  the field shows as its placeholder. A name is trimmed, its runs of spaces made one, and
+  cut at 24 characters, like a network nickname (`sanitizeName`); two players may have
+  the same name. Names belong to the slot and are remembered with the rest of the set-up,
+  also while the slot is a bot or off. Bots keep their names (`Green Bot`). The name is
+  what the game shows everywhere a nickname goes: the countdown sign, the table between
+  rounds, "bombed by Ana". Under the name field, on a line of its own, are the keys and
+  the gamepads of that player.
 - Game mode: FFA (≥ 2 active slots) or Teams (all 4 slots active).
 - Levels: every level in turn, one level, or **a chosen few** played in turn (in the order
   of the level list). The picker is one chip per level plus ALL: with all on, tapping a
