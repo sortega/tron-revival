@@ -102,6 +102,9 @@ closes), and a button rebuilt while a finger is on it loses the tap. Now:
 - The players panel is still rebuilt when the room changes, but the latency figures that
   arrive every 2 s are written into the existing `.link-badge` elements (one per remote
   user, empty and hidden until something is known).
+- The seat of a local player one has added ([networking.md](./networking.md), "Several
+  players on one machine") has a name field in the players panel: while it has the focus
+  the panel is not rebuilt, and is brought up to date when the field is left.
 - SEND puts the focus back in the chat field, so the keyboard stays open. Enter in the
   nickname field ("done" on a phone keyboard) closes the keyboard.
 - When the visual viewport changes size while the chat field has the focus (the keyboard
@@ -131,7 +134,8 @@ behind it, to show what the game is before anybody has pressed anything.
 - **Size**: the 750 × 600 arena is scaled to **cover** the window (centred, cropped on
   the longer side, pixelated), on every window size and orientation, and follows resizes.
 - **Readability**: the picture is dimmed to 45 % over black, and the menu (title, buttons,
-  the join form) stands on a panel that darkens and **blurs what is behind it**
+  the join form) stands on a see-through panel that darkens and **blurs what is behind
+  it**, and whose edges fade out instead of ending in a line
   (`backdrop-filter`; where that is not supported the darker panel alone does it).
 - It is purely decoration: it takes no input, clicks go to the menu, and screen readers do
   not see it (`aria-hidden`).

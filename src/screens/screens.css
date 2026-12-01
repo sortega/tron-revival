@@ -77,7 +77,7 @@
 
 /* ---------- Main menu ---------- */
 
-.menu-screen { justify-content: center; padding: 2rem 1rem; position: relative; z-index: 1; }
+.menu-screen { justify-content: center; padding: 2rem 1rem; position: relative; z-index: 1; overflow-x: clip; }
 /* A game between bots behind the menu (design/screen-layout.md): the arena covers the
    window, dimmed; the menu stands on a panel that darkens and blurs what is behind it */
 .menu-background {
@@ -89,10 +89,14 @@
   display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 30rem;
   padding: 2rem 1.5rem; border-radius: 12px;
 }
-body:has(.menu-background) .menu-stage {
-  background: rgba(0, 0, 0, 0.35);
+/* The panel is a layer of its own, so that its edges can fade out without fading the menu */
+.menu-stage { position: relative; z-index: 0; }
+body:has(.menu-background) .menu-stage::before {
+  content: ''; position: absolute; inset: -2.5rem; z-index: -1; pointer-events: none;
+  background: rgba(0, 0, 0, 0.4);
   -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
-  box-shadow: 0 0 40px 20px rgba(0, 0, 0, 0.35);
+  -webkit-mask-image: radial-gradient(ellipse closest-side, #000 55%, transparent 100%);
+  mask-image: radial-gradient(ellipse closest-side, #000 55%, transparent 100%);
 }
 .menu-title {
   font-size: clamp(2rem, 11vw, 4rem); letter-spacing: 0.12em; margin-right: -0.12em;
@@ -182,6 +186,9 @@ body:has(.menu-background) .menu-stage {
 .lobby-qr-big .lobby-qr { width: min(100%, 320px); cursor: zoom-out; }
 .lobby-wants { color: #0c8; }
 .lobby-seat-open .ui-seat-name, .lobby-seat-ai-level { color: #666; }
+/* Somebody else on a player's machine (design/networking.md) */
+.lobby-seat-with { color: #777; font-size: 0.75rem; white-space: nowrap; flex: none; }
+.lobby-guest-name { width: 100%; min-width: 0; padding: 0.25rem 0.4rem; }
 .lobby-spectator .ui-seat-name { color: #888; }
 .link-badge { font-size: 0.7rem; white-space: nowrap; color: #5a5; flex: none; }
 .link-badge:empty { display: none; }
