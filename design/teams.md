@@ -23,6 +23,11 @@ score is derived from it wherever it is shown.
   team colour, with the trophy next to the team that won the round. Below it the usual
   table (wins, MR, name, how they died, ready) lists the players grouped by team, the
   leading team first.
+- **Cup or skull** in front of each name follows the same rule as the score: the cup 🏆 is
+  for the players **still standing** in the team that won the round — the ones who score.
+  A member of the winning team who died gets the skull 💀 like everybody else who died
+  (and how they died under the name). In free-for-all nothing changes: the survivor has
+  the cup. Before the first round there is neither.
 - **Side panel**: in team mode the panel behind the four player slots uses the team
   colours (purple, brown, purple, brown — `sidebar_team` in the sprite atlas) instead of
   the free-for-all red/green/blue/yellow. The image is derived from the free-for-all one
@@ -40,5 +45,5 @@ score is derived from it wherever it is shown.
 ## Validation
 
 `tests/rules.test.ts`: a team that wins with both members alive scores 2, with one alive 1
-(and only the survivor gets the win); a draw scores nothing. The Slow weapon slows the other
+(and only the survivor gets the win, and the cup); a draw scores nothing. The Slow weapon slows the other
 team and not a team-mate.

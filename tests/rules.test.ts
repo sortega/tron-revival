@@ -1,3 +1,4 @@
+import { roundBadge } from '../src/game/roundResult';
 import { describe, expect, it } from 'vitest';
 import { PixelGrid } from '../src/game/PixelGrid';
 import { serializeState, deserializeState } from '../src/network/serialization';
@@ -554,5 +555,29 @@ describe('fuzz', () => {
       return JSON.stringify(log);
     };
     expect(run()).toBe(run());
+  });
+});
+
+describe('cup or skull between rounds', () => {
+  it('gives the cup to the survivor in free-for-all', () => {
+    expect(roundBadge(1, true, 1, 'ffa')).toBe('cup');
+    expect(roundBadge(0, false, 1, 'ffa')).toBe('skull');
+    expect(roundBadge(3, false, 1, 'ffa')).toBe('skull');
+  });
+
+  it('gives the cup only to the members of the winning team still standing', () => {
+    // Purple (slots 0 and 2) won; slot 2 died on the way
+    expect(roundBadge(0, true, 0, 'team')).toBe('cup');
+    expect(roundBadge(2, false, 0, 'team')).toBe('skull');
+    expect(roundBadge(1, false, 0, 'team')).toBe('skull');
+    expect(roundBadge(3, false, 0, 'team')).toBe('skull');
+    // Both alive, and the winner reported is the team-mate
+    expect(roundBadge(2, true, 0, 'team')).toBe('cup');
+  });
+
+  it('gives skulls all round in a draw, and nothing before the first round', () => {
+    expect(roundBadge(0, false, 'draw', 'team')).toBe('skull');
+    expect(roundBadge(0, true, null, 'team')).toBeNull();
+    expect(roundBadge(0, true, null, 'ffa')).toBeNull();
   });
 });

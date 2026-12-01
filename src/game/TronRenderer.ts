@@ -4,6 +4,7 @@ import { decodePng } from './png';
 import type { GameMode, SlotIndex } from '../types/lobby';
 import { FFA_COLORS, TEAM_COLORS, getSlotColor, getSlotColorName } from '../types/lobby';
 import { NO_OWNER, botOf } from '../types/game';
+import { roundBadge } from './roundResult';
 import { describeDeath } from './deathLabels';
 import { CONTROL_SCHEMES } from './input/controlSchemes';
 import type { TronRoundState, TronMatchState, TrailSegment, LevelDefinition, TeleportPortal, GameItem, TronPlayerState, Projectile, Explosion, Bodyguard, DeathCause } from '../types/game';
@@ -287,7 +288,7 @@ export class TronRenderer {
         this.drawOwnPlayerSigns(round.players, round.countdown);
         break;
       case 'waiting_ready':
-        this.drawWaitingReadyOverlay(match, round.roundWinner);
+        this.drawWaitingReadyOverlay(match, round.roundWinner, round.players);
         break;
     }
 
@@ -996,7 +997,9 @@ export class TronRenderer {
     ctx.restore();
   }
 
-  private drawWaitingReadyOverlay(match: TronMatchState, roundWinner: SlotIndex | 'draw' | null): void {
+  private drawWaitingReadyOverlay(
+    match: TronMatchState, roundWinner: SlotIndex | 'draw' | null, states: readonly TronPlayerState[],
+  ): void {
     // Lighter overlay
     this.ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
     this.ctx.fillRect(0, 0, PLAY_WIDTH, CANVAS_HEIGHT);
@@ -1036,15 +1039,6 @@ export class TronRenderer {
     // Player scores and ready status
     const startY = CANVAS_HEIGHT / 2 - 30 + shift;
 
-    // Determine winner for emoji display (in team mode, winning team members get trophy)
-    const isWinner = (slotIndex: SlotIndex): boolean => {
-      if (roundWinner === null || roundWinner === 'draw') return false;
-      if (match.gameMode === 'team') {
-        return slotIndex % 2 === roundWinner % 2;
-      }
-      return slotIndex === roundWinner;
-    };
-
     // Sort players by score (descending), then by ridiculous deaths (ascending) to break ties
     // In team mode: grouped by team, the leading team first
     const sortedPlayers = [...this.players].sort((a, b) => {
@@ -1066,7 +1060,9 @@ export class TronRenderer {
       const score = match.scores[player.slotIndex] || 0;
       const mr = match.ridiculousDeath?.[player.slotIndex] || 0;
       const y = startY + i * 35;
-      const won = isWinner(player.slotIndex);
+      // Cup for those still standing on the winning side (design/teams.md)
+      const alive = states.find(p => p.slotIndex === player.slotIndex)?.alive ?? false;
+      const badge = roundBadge(player.slotIndex, alive, roundWinner, match.gameMode);
 
       // Wins (score)
       this.ctx.fillStyle = '#ff0';
@@ -1084,7 +1080,7 @@ export class TronRenderer {
       this.ctx.textAlign = 'left';
 
       // Add emoji prefix if there was a round result
-      const emoji = roundWinner !== null ? (won ? '🏆 ' : '💀 ') : '';
+      const emoji = badge === 'cup' ? '🏆 ' : badge === 'skull' ? '💀 ' : '';
       let nickname = emoji + player.nickname;
       while (this.ctx.measureText(nickname).width > maxNicknameWidth && nickname.length > emoji.length + 3) {
         nickname = nickname.slice(0, -1);
