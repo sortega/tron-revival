@@ -48,6 +48,7 @@ interface TracerPath {
   y1: number;
 }
 import { PLAY_WIDTH, PLAY_HEIGHT, READY_LOCK_TICKS, TICK_RATE } from './constants';
+import { WHITE_FLASH_DURATION } from './flash';
 import { ItemLauncher } from './ItemLauncher';
 import { PixelGrid } from './PixelGrid';
 import { TELEPORT_COOLDOWN_FRAMES, findPortalExit, movePlayer, movesForTick, ownTurboBoost, teleportTo } from './movement';
@@ -233,7 +234,7 @@ export class TronGameState {
   // White flash effect state (triggered by bomb-on-bomb collision)
   // 400ms solid white (28 frames) + 4 seconds fade (280 frames) = 308 frames total
   private whiteFlashRemainingFrames: number = 0;
-  private readonly WHITE_FLASH_DURATION = 308;
+  private readonly WHITE_FLASH_DURATION = WHITE_FLASH_DURATION;
 
   // Bodyguard constants
   private readonly BODYGUARD_ORBIT_RADIUS = 30;      // 30 pixels from player

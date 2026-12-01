@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PixelGrid } from '../src/game/PixelGrid';
 import { createRng } from '../src/game/rng';
 import { PLAY_WIDTH } from '../src/game/constants';
+import { WHITE_FLASH_DURATION, WHITE_FLASH_FADE, WHITE_FLASH_SOLID, whiteFlashAlpha } from '../src/game/flash';
 import { inputs, makeGame, place, skipCountdown } from './helpers';
 
 function arena(seed = 1, grid = new PixelGrid()): ReturnType<typeof makeGame> {
@@ -507,5 +508,58 @@ describe('H-bomb blast', () => {
     });
     expect(g.items.find(i => i.id === 1)!.active).toBe(false);
     expect(g.items.find(i => i.id === 2)!.active).toBe(true);
+  });
+});
+
+describe('two bombs colliding', () => {
+  /** Players 0 and 1 face each other 300 px apart and both fire a bomb. */
+  function duel(): ReturnType<typeof makeGame> {
+    const g = arena(1);
+    place(g, 0, 200, 300, 0);
+    place(g, 1, 500, 300, 180);
+    g.players[0]!.equipWeapon('bomb', 1);
+    g.players[1]!.equipWeapon('bomb', 1);
+    return g;
+  }
+
+  it('makes one blast twice as big, half-way, and starts the white flash', () => {
+    const g = duel();
+    let flash: number | undefined;
+    let blast: { x: number; y: number; scale?: number } | undefined;
+    for (let i = 0; i < 200 && flash === undefined; i++) {
+      // Both steer away from the blast to come
+      g.tick(inputs({ action: i === 0, steer: i > 5 && i < 28 ? 1 : 0 }, { action: i === 0, steer: i > 5 && i < 28 ? 1 : 0 }));
+      g.items.length = 0;
+      const state = g.serialize();
+      flash = state.whiteFlashFrames;
+      blast = state.round.explosions[0];
+    }
+    expect(flash).toBe(WHITE_FLASH_DURATION);
+    expect(g.getProjectiles().length).toBe(0);
+    expect(blast!.scale).toBe(4);
+    expect(Math.abs(blast!.x - 350)).toBeLessThan(12);
+    expect(Math.abs(blast!.y - 300)).toBeLessThan(12);
+  });
+
+  it('does not flash for a single bomb', () => {
+    const g = duel();
+    g.players[1]!.equipWeapon('glock', 0);
+    let flashed = false;
+    for (let i = 0; i < 300 && g.phase === 'playing'; i++) {
+      g.tick(inputs({ action: i === 0, steer: i > 5 && i < 28 ? 1 : 0 }, { steer: i > 5 && i < 28 ? 1 : 0 }));
+      g.items.length = 0;
+      if (g.serialize().whiteFlashFrames) flashed = true;
+    }
+    expect(flashed).toBe(false);
+  });
+
+  it('is all white first, then fades to nothing', () => {
+    expect(whiteFlashAlpha(WHITE_FLASH_DURATION)).toBe(1);
+    expect(whiteFlashAlpha(WHITE_FLASH_FADE + 1)).toBe(1);
+    expect(whiteFlashAlpha(WHITE_FLASH_FADE)).toBe(1);
+    expect(whiteFlashAlpha(WHITE_FLASH_FADE / 2)).toBe(0.5);
+    expect(whiteFlashAlpha(1)).toBeCloseTo(1 / 280);
+    expect(whiteFlashAlpha(0)).toBe(0);
+    expect(WHITE_FLASH_SOLID).toBe(28);
   });
 });

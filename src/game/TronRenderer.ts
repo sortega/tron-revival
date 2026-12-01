@@ -5,6 +5,7 @@ import type { GameMode, SlotIndex } from '../types/lobby';
 import { FFA_COLORS, TEAM_COLORS, getSlotColor, getSlotColorName } from '../types/lobby';
 import { NO_OWNER, botOf } from '../types/game';
 import { roundBadge } from './roundResult';
+import { whiteFlashAlpha } from './flash';
 import { describeDeath } from './deathLabels';
 import { CONTROL_SCHEMES } from './input/controlSchemes';
 import type { TronRoundState, TronMatchState, TrailSegment, LevelDefinition, TeleportPortal, GameItem, TronPlayerState, Projectile, Explosion, Bodyguard, DeathCause } from '../types/game';
@@ -75,7 +76,6 @@ export class TronRenderer {
   // White flash effect state (bomb-on-bomb collision)
   // 400ms solid white (28 frames) + 4 seconds fade (280 frames) = 308 frames total
   private whiteFlashFrames: number = 0;
-  private readonly WHITE_FLASH_FADE = 280;  // Frames in fade phase (after solid)
 
   // Scratch canvas used to tint the trails during the color blindness effect
   private readonly tintCanvas: HTMLCanvasElement;
@@ -278,6 +278,14 @@ export class TronRenderer {
       this.spriteAtlas.draw(this.ctx, 'color_blind_to_right', bottomX, PLAY_HEIGHT - 100);
     }
 
+    // Two bombs collided: the arena goes white and comes back (design/projectiles.md).
+    // Not the side panel, and under the overlays, which stay readable
+    const flash = whiteFlashAlpha(this.whiteFlashFrames);
+    if (flash > 0) {
+      this.ctx.fillStyle = `rgba(255, 255, 255, ${flash})`;
+      this.ctx.fillRect(0, 0, PLAY_WIDTH, PLAY_HEIGHT);
+    }
+
     // Draw status panel
     this.renderStatusPanel(round.players, match.gameMode);
 
@@ -290,20 +298,6 @@ export class TronRenderer {
       case 'waiting_ready':
         this.drawWaitingReadyOverlay(match, round.roundWinner, round.players);
         break;
-    }
-
-    // Draw white flash overlay (bomb-on-bomb collision)
-    if (this.whiteFlashFrames > 0) {
-      let alpha: number;
-      if (this.whiteFlashFrames > this.WHITE_FLASH_FADE) {
-        // Solid phase (first 400ms)
-        alpha = 1.0;
-      } else {
-        // Fade phase (remaining 4 seconds)
-        alpha = this.whiteFlashFrames / this.WHITE_FLASH_FADE;
-      }
-      this.ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
-      this.ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
     }
 
     // Draw debug overlay (FPS + network stats)

@@ -180,6 +180,24 @@ Distances wrap around the arena edges. Two bombs that collide make one blast wit
 radii doubled. The erased disc reaches guests and the renderer as a stack of horizontal
 strips in `clearedAreas`.
 
+### Two bombs: the white flash
+
+When two bombs collide (the double blast) the **whole game area goes white**: completely
+white for 0.4 s (28 ticks), then the arena comes back as the white fades away over 4 s
+(280 ticks, linear). The flash is not in the original; it is this version's way of saying
+that something out of the ordinary went off.
+
+- It covers the 750 × 600 arena and everything in it (trails, heads, items, the level),
+  and **not the side panel**.
+- It is drawn under the countdown and under the table between rounds, which stay readable
+  if the blast ended the round; it goes on fading during that wait, and a new round
+  starts without it.
+- The simulation counts it down (`whiteFlashFrames` in the state, 308 at the collision),
+  so every machine shows the same instant of it, and somebody who joins or whose tab was
+  hidden sees what is left of it.
+- A single bomb does not flash, however it is set off. Pads and phones shake for both
+  ([haptics.md](./haptics.md)).
+
 Cleared lines and areas are one-shot events for the renderer and for guests. They are only
 emitted when at least one pixel was actually erased, so shots through empty space cost
 neither drawing nor bandwidth (an Uzi used to send 20 no-op lines per tick).
@@ -193,6 +211,10 @@ neither drawing nor bandwidth (an Uzi used to send 20 no-op lines per tick).
 - Random bomb fly-bys: the bomb never survives a tick in which a player's head is inside
   its body.
 - A bomb flown at a wall explodes when its nose reaches the wall, not its centre.
+- Two bombs fired at each other collide half-way with the doubled blast and start the
+  flash: fully white for 28 ticks, fading for 280, gone after 308 and at the next round; a
+  single bomb does not flash. `tests/e2e/flash.e2e.mjs`: in the browser the arena is pure
+  white right after, partly white later, and the side panel never is.
 - The blast erases a disc: pixels 57 px away diagonally go, pixels in the corners of the
   old square stay; an item 64 px away is destroyed, one 78 px away is not.
 - A bullet fired into Uzi fire from 8 directions and 3 distances never reaches the Uzi's

@@ -191,7 +191,7 @@ What assumed black, and what was done:
 | Item sprites with a white box | sprite atlas | untouched; they would look pasted on a light level |
 | Door sprites have black recesses | `doors.png` | only on `portals`, whose background is black; left as is |
 | Countdown / summary overlays | 50 % black veil | fine on any background |
-| White flash, side panel | opaque | unaffected |
+| White flash (over the arena only), side panel | opaque | unaffected |
 
 ## Contrast
 
