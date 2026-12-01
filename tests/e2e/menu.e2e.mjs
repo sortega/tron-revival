@@ -73,12 +73,41 @@ try {
     check(`${name}: the menu still fits`, fits);
     if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/menu-${name.replace(/ /g, '-')}.png` });
 
+    // --- How to play (design/how-to-play.md) ---
+    await (touch ? page.tap('.howto-open') : page.click('.howto-open'));
+    await page.waitForSelector('.howto-panel');
+    await page.waitForFunction(() => [...document.querySelectorAll('.howto-icon[data-sprite]')].every(el => el.style.backgroundImage), null, { timeout: 10000 });
+    const card = await page.evaluate(() => {
+      const panel = document.querySelector('.howto-panel').getBoundingClientRect();
+      const body = document.querySelector('.howto-body');
+      return {
+        items: document.querySelectorAll('.howto-item').length,
+        icons: [...document.querySelectorAll('.howto-icon[data-sprite]')].filter(el => el.getBoundingClientRect().width === 40).length,
+        inside: panel.left >= 0 && panel.right <= window.innerWidth && panel.top >= 0 && panel.bottom <= window.innerHeight,
+        noSideScroll: body.scrollWidth <= body.clientWidth && document.documentElement.scrollWidth <= window.innerWidth,
+        scrolls: body.scrollHeight > body.clientHeight,
+        closeInView: document.getElementById('howtoClose').getBoundingClientRect().top >= 0,
+        menuStillThere: !!document.getElementById('localGameBtn'),
+      };
+    });
+    check(`${name}: HOW TO PLAY opens a card with every item and its icon, over the menu`,
+      card.items === 17 && card.icons === 17 && card.menuStillThere, JSON.stringify(card));
+    check(`${name}: the card fits the window and scrolls inside itself`, card.inside && card.noSideScroll && card.closeInView && (card.scrolls || viewport.height > 780), JSON.stringify(card));
+    if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/howto-${name.replace(/ /g, '-')}.png` });
+    if (touch) await page.tap('#howtoClose'); else await page.keyboard.press('Escape');
+    check(`${name}: ${touch ? '✕' : 'Escape'} closes it`, (await page.locator('.howto-overlay').count()) === 0);
+
     if (name === 'desktop') {
       await page.click('#networkGameBtn');
       check('the submenu opens over it', await page.isVisible('#createRoomBtn'));
       await page.click('#localGameBtn');
       await page.waitForSelector('#startBtn');
       check('gone on the local set-up', (await background(page)) === null);
+      await page.click('.howto-open');
+      await page.waitForSelector('.howto-panel');
+      await page.mouse.click(5, 5);   // Outside the card
+      check('the local set-up has the card too, and a click outside closes it',
+        (await page.locator('.howto-overlay').count()) === 0 && await page.isVisible('#startBtn'));
       await page.click('#backBtn');
       await page.waitForSelector('.menu-background-on', { timeout: 15000 });
       check('back with the main menu', (await background(page)) !== null);

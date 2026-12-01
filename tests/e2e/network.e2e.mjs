@@ -91,6 +91,12 @@ try {
   check('lobby shows connection diagnostics', /direct|relay/.test(badge), badge);
   if (/relay=1/.test(extraQuery)) check('connection is relayed through TURN', /relay/.test(badge), badge);
 
+  await guest.click('.howto-open');
+  await guest.waitForSelector('.howto-panel');
+  await guest.keyboard.press('Escape');
+  check('the lobby has the how-to-play card, and closing it leaves the room as it was',
+    (await guest.locator('.howto-overlay').count()) === 0 && await guest.isVisible('#leaveSlot1'));
+
   await guest.fill('#chatInput', 'hello from guest');
   await guest.press('#chatInput', 'Enter');
   await host.waitForFunction(() => document.querySelector('#chatMessages')?.textContent.includes('hello from guest'), null, { timeout: 10000 });

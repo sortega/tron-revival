@@ -75,6 +75,35 @@
 .ui-seat-dot { width: 20px; height: 20px; flex: none; border-radius: 50%; }
 .ui-seat-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* ---------- How to play (design/how-to-play.md) ---------- */
+
+.howto-overlay {
+  position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
+  padding: max(0.75rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
+  background: rgba(0, 0, 0, 0.75); font-family: monospace; -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+}
+.howto-panel {
+  display: flex; flex-direction: column; width: 100%; max-width: 46rem; max-height: 100%;
+  padding: 0; color: #ccc; box-shadow: 0 0 30px rgba(0, 255, 255, 0.15);
+}
+.howto-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.75rem 1rem; border-bottom: 1px solid #333; flex: none; }
+.howto-head button { font-family: monospace; cursor: pointer; min-width: 44px; min-height: 40px; }
+.howto-title { font-size: 1.4rem; text-align: left; }
+.howto-body { overflow-y: auto; padding: 0.25rem 1rem 1rem; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.howto-body .ui-heading { margin: 1rem 0 0.5rem; }
+.howto-text { margin: 0.5rem 0; line-height: 1.4; font-size: 0.9rem; }
+.howto-list { margin: 0; padding-left: 1.2rem; line-height: 1.5; font-size: 0.9rem; }
+.howto-keys { color: #999; }
+.howto-body b { color: #fff; font-weight: bold; }
+.howto-items { list-style: none; margin: 0.5rem 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.5rem 1rem; }
+.howto-item { display: flex; gap: 0.75rem; align-items: flex-start; }
+.howto-icon { flex: none; width: 40px; height: 40px; image-rendering: pixelated; background-repeat: no-repeat; }
+.howto-item-name { color: #0ff; font-weight: bold; font-size: 0.9rem; }
+.howto-amount { color: #888; font-weight: normal; font-size: 0.8rem; margin-left: 0.3rem; }
+.howto-item-line { font-size: 0.82rem; line-height: 1.35; color: #bbb; }
+.howto-open { white-space: nowrap; }
+.menu-howto { margin-top: 0.5rem; background: rgba(0, 34, 17, 0.8); }
+
 /* ---------- Main menu ---------- */
 
 .menu-screen { justify-content: center; padding: 2rem 1rem; position: relative; z-index: 1; overflow-x: clip; }
@@ -126,6 +155,8 @@ body:has(.menu-background) .menu-stage::before {
 
 /* ---------- Local set-up ---------- */
 
+.setup-head, .lobby-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.5rem 1rem; margin-bottom: 1rem; }
+.setup-head .ui-title, .lobby-head .ui-title { margin-bottom: 0; }
 .setup-title { margin-bottom: 1rem; }
 .setup-panel { width: 100%; max-width: 480px; }
 .setup-seat { padding: 0.6rem; }

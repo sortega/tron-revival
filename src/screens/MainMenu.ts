@@ -4,6 +4,7 @@ import type { Screen, ScreenManager } from './ScreenManager';
 import { escapeHtml } from '../util/html';
 import { normalizeRoomCode } from '../network/roomCode';
 import { MenuBackground, menuBackgroundWanted } from './MenuBackground';
+import { bindHowToPlay, howToPlayButton } from './HowToPlay';
 
 export class MainMenu implements Screen {
   private container: HTMLElement;
@@ -35,6 +36,7 @@ export class MainMenu implements Screen {
             <button id="localGameBtn" class="menu-btn">LOCAL GAME</button>
             <button id="networkGameBtn" class="menu-btn">NETWORK GAME</button>
           </div>
+          ${howToPlayButton('menu-howto')}
 
           <div id="submenu" class="menu-sub ui-panel">
             <button id="createRoomBtn" class="ui-btn ui-btn-green">CREATE ROOM</button>
@@ -57,6 +59,7 @@ export class MainMenu implements Screen {
     `;
 
     this.setupEventListeners();
+    bindHowToPlay(this.container);
     if (!this.background && menuBackgroundWanted()) {
       try {
         this.background = new MenuBackground();

@@ -15,6 +15,7 @@ import type { GameSession } from '../game/session/GameSession';
 import { createHostSession } from '../game/session/WorkerHostSession';
 import { GuestSession } from '../game/session/GuestSession';
 import { escapeHtml } from '../util/html';
+import { bindHowToPlay, howToPlayButton } from './HowToPlay';
 import { disableRelay, enableRelay, relayState } from '../network/relay';
 import type { RelayState } from '../network/relay';
 import { qrSvg } from '../util/qr';
@@ -68,7 +69,10 @@ export class NetworkLobby implements Screen {
     this.container.innerHTML = `
       <div class="ui-screen lobby-container">
         <div class="lobby-header">
-          <h1 class="ui-title lobby-title">LOBBY</h1>
+          <div class="lobby-head">
+            <h1 class="ui-title lobby-title">LOBBY</h1>
+            ${howToPlayButton()}
+          </div>
           <div id="connectionStatus" class="lobby-status"></div>
           <div id="lobbyNotice" class="lobby-notice"></div>
           <div id="relayBox" class="lobby-relay"></div>
@@ -82,6 +86,7 @@ export class NetworkLobby implements Screen {
     `;
     this.buildSettingsPanel();
     void this.loadRelay();
+    bindHowToPlay(this.container);
     this.buildChatPanel();
     // The on-screen keyboard shrinks the visual viewport
     window.visualViewport?.addEventListener('resize', this.onViewportResize);

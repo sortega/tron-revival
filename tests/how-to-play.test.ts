@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vitest';
+import { ITEM_LINES, itemEntries } from '../src/game/howToPlay';
+import { AUTOMATIC_ITEMS, WEAPON_ITEMS } from '../src/types/game';
+
+describe('how to play: the items', () => {
+  it('has a line for every item the game can spawn, and for nothing else', () => {
+    const sprites = [...AUTOMATIC_ITEMS, ...WEAPON_ITEMS].map(i => i.sprite);
+    expect(new Set(sprites).size).toBe(sprites.length);
+    expect(Object.keys(ITEM_LINES).sort()).toEqual([...sprites].sort());
+    for (const line of Object.values(ITEM_LINES)) {
+      expect(line.length).toBeGreaterThan(10);
+      expect(line.length).toBeLessThan(90);
+    }
+  });
+
+  it('lists them in the two groups, with how long they last or how many shots they have', () => {
+    const { automatic, weapons } = itemEntries();
+    expect(automatic).toHaveLength(AUTOMATIC_ITEMS.length);
+    expect(weapons).toHaveLength(WEAPON_ITEMS.length);
+    const amount = (sprite: string): string => [...automatic, ...weapons].find(e => e.sprite === sprite)!.amount;
+    expect(amount('shield')).toBe('30 s');
+    expect(amount('reverse')).toBe('10 s');
+    expect(amount('eraser')).toBe('');
+    expect(amount('glock')).toBe('20 shots');
+    expect(amount('bomb')).toBe('1 use');
+    expect(amount('uzi')).toBe('10 s');
+    expect([...automatic, ...weapons].every(e => e.line !== '' && e.name !== '')).toBe(true);
+  });
+});

@@ -9,6 +9,7 @@ import { CONTROL_SCHEMES } from '../game/input/controlSchemes';
 import { assignPads, padInput } from '../game/input/gamepad';
 import { readPads } from '../game/input/InputManager';
 import { escapeHtml } from '../util/html';
+import { bindHowToPlay, howToPlayButton } from './HowToPlay';
 import type { SlotIndex } from '../types/lobby';
 import { SLOTS, SLOT_KINDS, assignSchemes, buildLocalConfig, canStartLocal, defaultLocalSetup, defaultName } from '../game/localSetup';
 import { MAX_NAME_LENGTH } from '../network/roomLogic';
@@ -103,7 +104,10 @@ export class LocalSetup implements Screen {
     // Layout: screens.css and design/screen-layout.md (one column; two on a phone on its side)
     this.container.innerHTML = `
       <div class="ui-screen setup-screen">
-        <h1 class="ui-title setup-title">LOCAL GAME</h1>
+        <div class="setup-head">
+          <h1 class="ui-title setup-title">LOCAL GAME</h1>
+          ${howToPlayButton()}
+        </div>
         <div class="ui-panel setup-panel">
           <div class="setup-col">
             <h3 class="ui-heading">Players</h3>
@@ -163,6 +167,7 @@ export class LocalSetup implements Screen {
       this.screenManager.showGame(config, createHostSession(config));
     });
     document.getElementById('backBtn')?.addEventListener('click', () => this.screenManager.showMainMenu());
+    bindHowToPlay(this.container);
 
     this.bindPads(humans, padsBySlot);
 
