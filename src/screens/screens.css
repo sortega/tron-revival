@@ -90,9 +90,9 @@
   padding: 2rem 1.5rem; border-radius: 12px;
 }
 body:has(.menu-background) .menu-stage {
-  background: rgba(0, 0, 0, 0.6);
+  background: rgba(0, 0, 0, 0.35);
   -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
-  box-shadow: 0 0 40px 20px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 0 40px 20px rgba(0, 0, 0, 0.35);
 }
 .menu-title {
   font-size: clamp(2rem, 11vw, 4rem); letter-spacing: 0.12em; margin-right: -0.12em;
