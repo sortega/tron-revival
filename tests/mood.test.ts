@@ -32,7 +32,7 @@ describe('bot moods', () => {
 
   it('show in the frames of a game of bots, only for bots alive in a round being played', () => {
     const config = buildLocalConfig({ slots: ['ai-hard', 'ai-hard', 'ai-normal', 'ai-easy'], gameMode: 'ffa', levelMode: 'blank' });
-    const session = new HostSession(config, { startAtOnce: true, rng: createRng(7), now: () => 0 });
+    const session = new HostSession(config, { rng: createRng(7), now: () => 0 });
     const seen = new Set<BotMood>();
     let changes = 0;
     let last: (BotMood | undefined)[] = [];
@@ -55,7 +55,7 @@ describe('bot moods', () => {
 
   it('reach the guests', () => {
     const config = buildLocalConfig({ slots: ['ai-hard', 'ai-hard', 'ai-normal', 'ai-easy'], gameMode: 'ffa', levelMode: 'blank' });
-    const session = new HostSession(config, { startAtOnce: true, rng: createRng(7), now: () => 0 });
+    const session = new HostSession(config, { rng: createRng(7), now: () => 0 });
     let checked = 0;
     session.onFrame = (frame) => {
       if (!frame.round.players.some(p => p.mood)) return;

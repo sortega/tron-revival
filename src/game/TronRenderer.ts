@@ -986,9 +986,9 @@ export class TronRenderer {
       ctx.closePath();
       ctx.fill();
 
-      // "YOU" (the name if several play here) and the keys, on the side with more room
+      // The player's name and the keys, on the side with more room
       const scheme = config.control.type === 'local' ? CONTROL_SCHEMES[config.control.scheme] : null;
-      const lines = [own.length > 1 ? config.nickname : 'YOU'];
+      const lines = [config.nickname];
       if (this.showKeys && scheme) lines.push(...scheme.label.split(' · '));
       const pad = this.padLabels.get(config.slotIndex);
       if (pad) lines.push(pad.toUpperCase());
