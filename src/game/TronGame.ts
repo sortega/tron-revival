@@ -3,7 +3,7 @@
 
 import type { GameScreenOptions, Screen, ScreenManager } from '../screens/ScreenManager';
 import type { GameConfig, TronGameStateData, TronInput, TronRoundState, SoundEvent, RoundPhase } from '../types/game';
-import type { SlotIndex } from '../types/lobby';
+import type { SlotIndex, LevelMode } from '../types/lobby';
 import { LEVELS } from '../types/game';
 import { SPEED_UP_FACTOR, TICK_RATE } from './constants';
 import { CANVAS_ASPECT, TronRenderer } from './TronRenderer';
@@ -11,6 +11,7 @@ import { InputManager, anyPadAction, isTouchDevice, isIOS } from './input/InputM
 import { CONTROL_SCHEMES } from './input/controlSchemes';
 import type { InputBinding } from './input/InputManager';
 import { BlastWatcher, blastStrength } from './haptics';
+import { nextLevelIndex } from './levelMode';
 import { getSoundManager, type SoundName } from './SoundManager';
 import { Ticker } from './Ticker';
 import type { GameSession } from './session/GameSession';
@@ -67,6 +68,7 @@ export class TronGame implements Screen {
   // Track loaded level to detect changes
   private loadedLevelIndex: number = -1;
   private levelLoading: boolean = false;
+  private failedLevelIndex: number = -1;
 
   // Something that is drawn changed since the last display frame. The simulation ticks
   // 70 times a second; on a 90 or 120 Hz screen the frames in between would redraw the
@@ -963,8 +965,12 @@ export class TronGame implements Screen {
 
     // Load the level image when the level changes
     const levelIndex = view.match.currentLevelIndex;
-    if (levelIndex !== this.loadedLevelIndex && !this.levelLoading) {
-      this.loadLevel(levelIndex);
+    if (levelIndex !== this.loadedLevelIndex && levelIndex !== this.failedLevelIndex) {
+      if (!this.levelLoading) this.loadLevel(levelIndex, view.match.levelMode);
+      // The picture of the last round stays until the new level can be drawn with it,
+      // all in one frame (design/architecture.md, "Changing level in one frame")
+      if (this.loadedLevelIndex === -1) this.renderer.renderMessage('Loading…');
+      return;
     }
 
     // Nothing new since the last display frame: what is on the canvas is still right
@@ -1061,7 +1067,7 @@ export class TronGame implements Screen {
     }
   }
 
-  private loadLevel(levelIndex: number): void {
+  private loadLevel(levelIndex: number, levelMode: LevelMode): void {
     if (!this.renderer) return;
 
     const level = LEVELS[levelIndex];
@@ -1072,11 +1078,22 @@ export class TronGame implements Screen {
     this.renderer.loadLevel(level).then((obstacles) => {
       this.session.setLevelObstacles(levelIndex, obstacles);
       this.loadedLevelIndex = levelIndex;
+      this.failedLevelIndex = -1;
       this.levelLoading = false;
       this.dirty = true;
+      // Fetch the files of the next level ahead, into the browser's cache
+      const next = LEVELS[nextLevelIndex(levelMode, levelIndex)];
+      if (next && next !== level) {
+        for (const path of [next.imagePath, next.backgroundPath]) {
+          if (path) fetch(path).catch(() => { /* It will be tried again when needed */ });
+        }
+      }
     }).catch((error) => {
       console.error('Failed to load level:', error);
+      // Drawn without it rather than frozen
+      this.failedLevelIndex = levelIndex;
       this.levelLoading = false;
+      this.dirty = true;
     });
   }
 

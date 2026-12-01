@@ -160,6 +160,17 @@ a fallback when the file cannot be decoded. With `?perf=1` the readout shows how
 pixels the canvas read-back would have got wrong on this device. `tests/png.test.ts`
 checks the decoder against `pngjs` on every level.
 
+**Changing level in one frame.** A level needs its files (the PNG, decoded for the
+obstacles; a display background and the door sprites for some), and the round on it
+starts before they are there. The game screen therefore **holds the last picture** — the
+table of the round that ended — while the level of the state it would draw is not the one
+that is loaded, and the renderer swaps in everything of the new level at once, when all
+of it is ready: players, items, walls and background appear together, never the new
+round on the old level or a level without its background. Before the first level there is
+no picture to hold: `Loading…`. Once a level is in, the files of the next one in the
+rotation are fetched ahead, so that the hold is normally too short to see. If a level
+cannot be loaded the game is drawn without it rather than frozen.
+
 **No invisible walls.** The original maps carried fringes of nearly-black pixels around
 their walls (anti-aliasing and shadows: 27 000 pixels on Warzone, 11 500 on Portals, a
 few thousand on four others), solid but impossible to see. `npm run levels:clean`

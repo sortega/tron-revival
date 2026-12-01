@@ -486,31 +486,24 @@ export class TronRenderer {
     ];
   }
 
-  // Load a level background and return its obstacle pixels (every non-black pixel)
+  // Load a level and return its obstacle pixels (every non-black pixel). Nothing of the
+  // level shows until all of it is there: see "Changing level in one frame" in
+  // design/architecture.md
   async loadLevel(level: LevelDefinition): Promise<PixelGrid> {
-    const img = new Image();
-    img.src = level.imagePath;
-
-    await new Promise<void>((resolve, reject) => {
-      img.onload = () => resolve();
-      img.onerror = () => reject(new Error(`Failed to load level image: ${level.imagePath}`));
+    const load = (src: string): Promise<HTMLImageElement> => new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error(`Failed to load level image: ${src}`));
+      image.src = src;
     });
-
-    // Display-only background: never read for collisions
-    this.lightBackground = !!level.lightBackground;
-    this.backgroundImage = null;
-    if (level.backgroundPath) {
-      const background = new Image();
-      background.src = level.backgroundPath;
-      this.backgroundImage = background;
-    }
-
-    this.doors = level.doors ?? [];
-    if (this.doors.length > 0 && !this.doorImage) {
-      const doorImage = new Image();
-      doorImage.src = `${import.meta.env.BASE_URL}assets/levels/doors.png`;
-      this.doorImage = doorImage;
-    }
+    const doors = level.doors ?? [];
+    // The background and the doors are display only: a level can do without them
+    const [img, background, doorImage] = await Promise.all([
+      load(level.imagePath),
+      level.backgroundPath ? load(level.backgroundPath).catch(() => null) : null,
+      doors.length > 0 && !this.doorImage
+        ? load(`${import.meta.env.BASE_URL}assets/levels/doors.png`).catch(() => null) : null,
+    ]);
 
     // The obstacles are the pixels of the file, decoded here. Reading them back from a
     // canvas is not exact everywhere: Safari adds noise to canvas read-backs, which put
@@ -530,6 +523,11 @@ export class TronRenderer {
       if (obstacles) this.canvasReadbackDifference = obstacles.differenceFrom(fromCanvas);
       else obstacles = fromCanvas;
     }
+    // Everything is here: the new level replaces the old one in one go
+    this.lightBackground = !!level.lightBackground;
+    this.backgroundImage = background;   // Display only: never read for collisions
+    this.doors = doors;
+    if (doorImage) this.doorImage = doorImage;
     // The same grid is the collision bitmap of the level and the source of its display
     // cells (never a canvas read-back when the file can be decoded)
     this.display.setLevel(obstacles);
