@@ -13,7 +13,7 @@ a real device
 
 - [ ] **Publish a TURN relay** (`design/networking.md`, "Setting it up"; the lock, the
       lobby toggle and the Deploy workflow are done, tried with made-up credentials only):
-      get credentials from a provider, `npm run relay:lock`, publish, switch Pages to
+      `npm run relay:lock -- --cloudflare <key id>` with the key's token, publish, switch Pages to
       GitHub Actions; then check with `?relay=1` in two tabs and with a phone on mobile
       data. Until then players behind carrier-grade NAT cannot connect, and the lobby says
       so

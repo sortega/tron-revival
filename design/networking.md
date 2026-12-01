@@ -66,7 +66,7 @@ some 110–220 MB an hour depending on how the provider counts. As their sites s
 | Metered free plan / Xirsys developer | 500 MB | 2–5 | Too little; Xirsys says it is a hard cap |
 | Metered Open Relay | 20 GB | 90–180 | Account and API key |
 | ExpressTURN free | 1 000 GB | 4 500–9 000 | Static user name and password; fewer locations |
-| Cloudflare Realtime TURN | 1 000 GB | 4 500–9 000 | Then $0.05/GB; no spending cap; needs a server-side token |
+| **Cloudflare Realtime TURN** | 1 000 GB | 4 500–9 000 | **In use.** Then $0.05/GB; no spending cap; short-lived credentials made with a key's token |
 | Self-hosted coturn | what the server has | — | ~$5/month; can cap the bitrate of a session and the number of sessions |
 | Twilio | none | — | $0.40/GB and up |
 
@@ -85,15 +85,28 @@ that was written and dropped for this reason.)
 So the relay's credentials are distributed **encrypted with a password**, and the relay
 is **off by default**:
 
-- `public/relay.lock.json` holds the ICE servers of the relay (URLs, user name,
-  credential) encrypted. It is in the repository and is published with the game; without
-  the password it is noise.
+- `public/relay.lock.json` holds, encrypted, what gives access to the relay: the **API
+  token of a Cloudflare Realtime TURN key** (the relay in use), or the static ICE servers
+  of any other TURN server (URLs, user name, credential). It is in the repository and is
+  published with the game; without the password it is noise.
 - The owner gives the password to the people they play with. In the lobby, **USE RELAY…**
-  asks for it; with the right one the browser decrypts the credentials, keeps them
+  asks for it; with the right one the browser decrypts the file, keeps what was in it
   (`localStorage`) and reconnects to the room with the relay. **RELAY ON · turn off**
   forgets them. Nothing is sent anywhere to check the password: a wrong one simply does
   not decrypt.
 - Somebody who never types the password plays as before, without a relay.
+
+**With a Cloudflare key, the browser makes its own short-lived credentials.** The token
+in the file is not a TURN credential: every time an unlocked browser joins a room it asks
+Cloudflare for ICE servers good for a day
+(`POST https://rtc.live.cloudflare.com/v1/turn/keys/<key id>/credentials/generate-ice-servers`
+with `Authorization: Bearer <token>` and `{"ttl": 86400}`; the endpoint answers browsers
+of any origin) and uses those, without the port 53 addresses that browsers block
+(`src/network/cloudflareTurn.ts`). No server of ours is involved, and nobody without the
+password can ask for anything. If Cloudflare refuses or does not answer within 4 s (the
+key was revoked, no network), the game joins without a relay and the lobby says
+*The relay did not answer*. A connection through the relay is dropped when its day is
+up; joining again gets new credentials.
 
 **Who needs to unlock it.** One side of a pair is enough: the relay gives that player an
 address on the relay, and the other player connects to that address like to any other.
@@ -120,13 +133,16 @@ which WebRTC across networks needs anyway.
   can compute: 600 000 rounds make each guess cost a good fraction of a second of one
   core, which defeats nothing by itself. The password must be long — a sentence of four
   or five unrelated words, not a name and a year.
-- Everybody who has the password has the relay's credentials, for good: they are the
-  static ones of the relay account. Trust goes as far as the password does.
-- **Changing the locks**: change the credential at the relay provider, make the file again
-  with a new password (`npm run relay:lock`), publish. Browsers that unlocked the old file
-  notice that the file changed, forget what they had and ask again.
-- The cost stays bounded by the provider in any case: choose one whose free allowance
-  stops rather than bills ("TURN providers" above), and give it no payment method.
+- Everybody who has the password has what is in the file, for good: the key's token,
+  with which any number of credentials can be made (or the static credentials). Trust
+  goes as far as the password does.
+- **Changing the locks**: revoke the TURN key in the Cloudflare dashboard and create
+  another (or change the credential at the provider), make the file again with a new
+  password (`npm run relay:lock`), publish. Browsers that unlocked the old file notice
+  that the file changed, forget what they had and ask again; the old token is dead
+  wherever it is.
+- Cloudflare has no spending cap ("TURN providers" above): 1 000 GB a month are free,
+  which is thousands of hours of this game, and the usage per key is in its dashboard.
 
 **The lobby says which it is**: no relay published (the warning that some players may be
 unable to connect, as before); a relay that is locked (the same warning and the button);
@@ -134,16 +150,23 @@ a relay in use.
 
 #### Setting it up (once, by the owner)
 
-1. Get TURN credentials: an account at a provider, or a coturn of one's own.
-2. Write them to `relay.json` (git-ignored), as the provider gives them or as
-   `RTCIceServer` objects:
-   ```json
-   [{ "urls": ["turn:relay.example.com:3478", "turns:relay.example.com:5349"], "username": "…", "credential": "…" }]
-   ```
-3. `npm run relay:lock -- relay.json` asks for a password twice and writes
-   `public/relay.lock.json`. Commit and publish it. Delete `relay.json`.
-4. Open the game, USE RELAY…, the password; then `?relay=1` in two tabs (both unlocked):
-   if they connect, the relay works.
+With Cloudflare:
+
+1. Cloudflare dashboard → Realtime → TURN → create a TURN key: it has an **id** (not a
+   secret) and an **API token**.
+2. `npm run relay:lock -- --cloudflare <key id>` asks for the token (it is not shown, and
+   is tried against Cloudflare before anything is written) and then for a password, twice.
+   It writes `public/relay.lock.json`. Commit and publish it.
+3. Open the game, create a room, USE RELAY…, the password. Then `?relay=1` in two tabs
+   (both unlocked): if they connect, the relay works.
+
+With static credentials of another TURN server: write them to `relay.json` (git-ignored)
+as the provider gives them or as `RTCIceServer` objects, run
+`npm run relay:lock -- relay.json`, delete `relay.json`:
+
+```json
+[{ "urls": ["turn:relay.example.com:3478", "turns:relay.example.com:5349"], "username": "…", "credential": "…" }]
+```
 
 #### Development
 

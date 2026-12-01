@@ -73,7 +73,8 @@ workflow) builds the game and publishes it to GitHub Pages:
 
 1. Settings → Pages → Source: **GitHub Actions**.
 2. For players behind strict networks, publish a TURN relay locked with a password:
-   `npm run relay:lock -- relay.json` writes `public/relay.lock.json`, and whoever has
+   `npm run relay:lock -- --cloudflare <key id>` writes `public/relay.lock.json` (the
+   token of a Cloudflare TURN key, encrypted), and whoever has
    the password switches the relay on in the lobby. See
    [design/networking.md](./design/networking.md) ("The relay is off until somebody
    unlocks it").

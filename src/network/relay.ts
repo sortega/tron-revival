@@ -1,6 +1,7 @@
 // The password-locked relay, as the browser sees it: is one published, has this browser
 // unlocked it. See design/networking.md, "The relay is off until somebody unlocks it".
 
+import { cloudflareKeyOf, mintCloudflareIce } from './cloudflareTurn';
 import { isLockedRelay, lockId, unlockRelay } from './relayVault';
 import type { LockedRelay } from './relayVault';
 
@@ -39,8 +40,8 @@ function stored(): { id: string; ice: string } | null {
   }
 }
 
-/** The ICE servers of the relay as JSON, if this browser unlocked the file now published. */
-export async function unlockedRelay(): Promise<string | null> {
+/** What the published file holds, as JSON, if this browser unlocked it. */
+async function unlockedRelay(): Promise<string | null> {
   const saved = stored();
   if (!saved) return null;
   const lock = await loadLock();
@@ -65,6 +66,26 @@ export async function enableRelay(password: string): Promise<boolean> {
   if (ice === null) return false;
   localStorage.setItem(STORAGE_KEY, JSON.stringify({ id: lockId(lock), ice }));
   return true;
+}
+
+/**
+ * The ICE servers of the unlocked relay: those in the file, or short-lived ones asked of
+ * Cloudflare with the key in the file. Null when the relay is not unlocked; throws when
+ * it is but could not be used.
+ */
+export async function relayIceServers(): Promise<unknown> {
+  const unlocked = await unlockedRelay();
+  if (unlocked === null) return null;
+  const content: unknown = JSON.parse(unlocked);
+  const key = cloudflareKeyOf(content);
+  if (!key) return content;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), LOCK_FETCH_TIMEOUT_MS);
+  try {
+    return await mintCloudflareIce(key, fetch, undefined, controller.signal);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export function disableRelay(): void {

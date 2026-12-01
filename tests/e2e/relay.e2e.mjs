@@ -90,6 +90,49 @@ try {
   await page.waitForSelector('#relayAsk', { timeout: 10000 });
   check('turning it off forgets the credentials', await page.evaluate(() => localStorage.getItem('teratron-relay')) === null && (await notice(page)).includes('The relay is off'));
 
+  // --- A Cloudflare key in the file: the browser asks Cloudflare for credentials itself ---
+  const cf = await browser.newPage({ viewport: { width: 1200, height: 800 } });
+  cf.on('pageerror', e => errors.push(e.message));
+  const keyLock = await lockRelay(JSON.stringify({ cloudflare: { keyId: '0123456789abcdef0123456789abcdef', token: 'made-up-token' } }), PASSWORD);
+  await cf.route('**/relay.lock.json', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify(keyLock) }));
+  const asked = [];
+  let cloudflareUp = true;
+  await cf.route('https://rtc.live.cloudflare.com/**', (route) => {
+    const request = route.request();
+    if (request.method() === 'OPTIONS') {
+      return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type,authorization', 'access-control-allow-methods': 'POST' } });
+    }
+    asked.push({ url: request.url(), auth: request.headers().authorization, body: request.postData() });
+    if (!cloudflareUp) return route.fulfill({ status: 401, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: '{"error":"invalid bearer token"}' });
+    return route.fulfill({
+      status: 201, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json',
+      body: JSON.stringify({ iceServers: [{ urls: ['stun:stun.cloudflare.com:3478'] }, { urls: ['turn:turn.cloudflare.com:3478?transport=udp', 'turn:turn.cloudflare.com:53?transport=udp'], username: 'short', credential: 'lived' }] }),
+    });
+  });
+  await cf.goto(baseUrl);
+  await cf.click('#networkGameBtn');
+  await cf.click('#createRoomBtn');
+  await inLobby(cf);
+  await cf.waitForSelector('#relayAsk', { timeout: 10000 });
+  check('nothing is asked of Cloudflare while the relay is locked', asked.length === 0);
+  await cf.click('#relayAsk');
+  await cf.fill('#relayPassword', PASSWORD);
+  await Promise.all([cf.waitForNavigation({ timeout: 30000 }), cf.click('#relayOk')]);
+  await inLobby(cf);
+  await cf.waitForSelector('#relayOff', { timeout: 10000 });
+  const last = asked[asked.length - 1];
+  check('unlocked, the browser asks Cloudflare for credentials with the token of the file',
+    !!last && last.url.endsWith('/v1/turn/keys/0123456789abcdef0123456789abcdef/credentials/generate-ice-servers') &&
+    last.auth === 'Bearer made-up-token' && JSON.parse(last.body).ttl === 86400, JSON.stringify(last));
+  check('and joins the room with a relay', !/relay|TURN/i.test(await notice(cf)), `"${await notice(cf)}"`);
+
+  // Cloudflare refuses (the key was revoked): the game goes on without a relay and says so
+  cloudflareUp = false;
+  await cf.reload();
+  await inLobby(cf);
+  await cf.waitForFunction(() => document.getElementById('lobbyNotice')?.textContent.includes('The relay did not answer'), null, { timeout: 15000 })
+    .then(() => check('a relay that refuses is reported, and the lobby still works', true), () => check('a relay that refuses is reported, and the lobby still works', false));
+
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (err) {
   check('completed without exceptions', false, String(err).split('\n')[0]);

@@ -155,7 +155,9 @@ export class NetworkLobby implements Screen {
     const hints: string[] = [];
     if (this.notice) hints.push(this.notice);
     if (status === 'ready' && !this.room.hasTurn()) {
-      hints.push(this.relay === 'locked'
+      hints.push(this.room.relayDidFail()
+        ? 'The relay did not answer: players on mobile data or strict networks may be unable to connect.'
+        : this.relay === 'locked'
         ? 'The relay is off: players on mobile data or strict networks may be unable to connect.'
         : 'No TURN relay configured: players on mobile data or strict networks may be unable to connect.');
     }

@@ -1,12 +1,14 @@
 // ICE / TURN configuration. See design/networking.md ("Connectivity").
 
-import { unlockedRelay } from './relay';
+import { relayIceServers } from './relay';
 
 export interface IceSetup {
   /** TURN servers to add to Trystero's default STUN servers. */
   turnConfig: { urls: string | string[]; username?: string; credential?: string }[];
   /** Force all traffic through TURN (`?relay=1`), to test the cross-network path locally. */
   forceRelay: boolean;
+  /** The relay is unlocked in this browser but could not be used (its provider refused or did not answer). */
+  relayFailed?: boolean;
 }
 
 const env = import.meta.env as Record<string, string | undefined>;
@@ -60,13 +62,15 @@ export function loadIceSetup(): Promise<IceSetup> {
       }
     }
     // The published relay, if this browser has unlocked it with its password
+    let relayFailed = false;
     try {
-      const unlocked = await unlockedRelay();
-      if (unlocked) turnConfig = [...turnConfig, ...parseIceServers(JSON.parse(unlocked))];
+      const relay = await relayIceServers();
+      if (relay) turnConfig = [...turnConfig, ...parseIceServers(relay)];
     } catch (err) {
+      relayFailed = true;
       console.warn('[ice] Could not use the unlocked relay:', err);
     }
-    return { turnConfig, forceRelay: isRelayForced() };
+    return { turnConfig, forceRelay: isRelayForced(), relayFailed };
   })();
   return cached;
 }

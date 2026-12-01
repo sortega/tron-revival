@@ -146,6 +146,7 @@ export class RoomConnection {
   private joinTimer: ReturnType<typeof setTimeout> | null = null;
   private closed = false;
   private turnConfigured = false;
+  private relayFailed = false;
 
   constructor(code: string, options: RoomOptions) {
     this.code = code;
@@ -189,6 +190,11 @@ export class RoomConnection {
 
   hasTurn(): boolean {
     return this.turnConfigured;
+  }
+
+  /** The relay is unlocked here, but its provider refused or did not answer. */
+  relayDidFail(): boolean {
+    return this.relayFailed;
   }
 
   getMySlotIndex(): SlotIndex | null {
@@ -236,6 +242,7 @@ export class RoomConnection {
       const ice = await loadIceSetup();
       if (this.closed) return;
       this.turnConfigured = ice.turnConfig.length > 0;
+      this.relayFailed = ice.relayFailed === true;
 
       const room = joinRoom({
         appId: APP_ID,

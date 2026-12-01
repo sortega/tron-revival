@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RELAY_KDF_ITERATIONS, isLockedRelay, lockId, lockRelay, unlockRelay } from '../src/network/relayVault';
 import { parseIceServers } from '../src/network/ice';
+import { CLOUDFLARE_TTL_SECONDS, cloudflareKeyOf, mintCloudflareIce } from '../src/network/cloudflareTurn';
 
 const ICE = JSON.stringify([{ urls: ['turn:relay.example.com:3478', 'turns:relay.example.com:5349'], username: 'user', credential: 'pass' }]);
 // Few rounds: these tests are about the format, not about making guesses slow
@@ -69,5 +70,58 @@ describe('the password-locked relay', () => {
   it('treats accented passwords the same however they were typed', async () => {
     const lock = await lockRelay(ICE, 'camión', FAST);            // ó as one character
     expect(await unlockRelay(lock, 'camión')).toBe(ICE);        // o + combining accent
+  });
+});
+
+describe('Cloudflare credentials asked for by the browser', () => {
+  const key = { keyId: '4a96257b387c5f7b5083c365a1919782', token: 'the-token' };
+  const answer = {
+    iceServers: [
+      { urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.cloudflare.com:53'] },
+      { urls: ['turn:turn.cloudflare.com:3478?transport=udp', 'turn:turn.cloudflare.com:53?transport=udp', 'turns:turn.cloudflare.com:443?transport=tcp'], username: 'u', credential: 'c' },
+    ],
+  };
+  function fakeFetch(status = 201, body: unknown = answer) {
+    const calls: { url: string; init: RequestInit }[] = [];
+    const fn = (async (url: string | URL | Request, init?: RequestInit) => {
+      calls.push({ url: String(url), init: init ?? {} });
+      return new Response(JSON.stringify(body), { status });
+    }) as typeof fetch;
+    return { fn, calls };
+  }
+
+  it('recognises a key in an unlocked file, and static servers as not one', () => {
+    expect(cloudflareKeyOf({ cloudflare: key })).toEqual(key);
+    for (const other of [null, [], JSON.parse(ICE), { cloudflare: {} }, { cloudflare: { keyId: 'not hex', token: 't' } },
+      { cloudflare: { keyId: key.keyId, token: '' } }, { cloudflare: { keyId: `${key.keyId}/../x`, token: 't' } }]) {
+      expect(cloudflareKeyOf(other)).toBeNull();
+    }
+  });
+
+  it('asks with the token for a day of credentials and passes on the usable servers', async () => {
+    const { fn, calls } = fakeFetch();
+    const minted = await mintCloudflareIce(key, fn);
+    expect(calls[0]!.url).toBe('https://rtc.live.cloudflare.com/v1/turn/keys/4a96257b387c5f7b5083c365a1919782/credentials/generate-ice-servers');
+    expect(calls[0]!.init.method).toBe('POST');
+    expect((calls[0]!.init.headers as Record<string, string>).Authorization).toBe('Bearer the-token');
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ ttl: CLOUDFLARE_TTL_SECONDS });
+    expect(CLOUDFLARE_TTL_SECONDS).toBe(86400);
+    // Without the port browsers block; and it is what the game's ICE set-up understands
+    expect(minted.iceServers.flatMap(s => s.urls)).toEqual([
+      'stun:stun.cloudflare.com:3478', 'turn:turn.cloudflare.com:3478?transport=udp', 'turns:turn.cloudflare.com:443?transport=tcp',
+    ]);
+    expect(parseIceServers(minted)).toEqual([
+      { urls: ['turn:turn.cloudflare.com:3478?transport=udp', 'turns:turn.cloudflare.com:443?transport=tcp'], username: 'u', credential: 'c' },
+    ]);
+  });
+
+  it('fails loudly when Cloudflare refuses the token', async () => {
+    await expect(mintCloudflareIce(key, fakeFetch(401, { error: 'invalid bearer token' }).fn)).rejects.toThrow('401');
+  });
+
+  it('goes through the lock like anything else', async () => {
+    const lock = await lockRelay(JSON.stringify({ cloudflare: key }), 'a password', FAST);
+    expect(JSON.stringify(lock)).not.toContain('the-token');
+    expect(cloudflareKeyOf(JSON.parse((await unlockRelay(lock, 'a password'))!))).toEqual(key);
   });
 });
