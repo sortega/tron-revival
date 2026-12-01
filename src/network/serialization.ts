@@ -7,7 +7,7 @@ import type {
   RosterEntry, RoundPhase, TrailSegment, TronGameStateData, TronMatchState, TronPlayerState, TronRoundState,
 } from '../types/game';
 import type { SlotIndex } from '../types/lobby';
-import { botOf, NO_OWNER } from '../types/game';
+import { BOT_MOODS, botOf, NO_OWNER } from '../types/game';
 import type { BotDifficulty } from '../types/game';
 import type { SmoothLinesData } from '../game/display/SmoothLines';
 
@@ -46,6 +46,7 @@ interface PackedExtras {
   portalFrames?: number[];
   hand?: TronRoundState['hand'];
   speedUp?: number;          // 1 = offered, 2 = on
+  moods?: number;            // Bots that are not calm: 2 bits per slot (index in BOT_MOODS)
   soundEvents?: FrameEvents['soundEvents'];
   borderSegments?: { color: string; segments: number[] }[];
   eraserUsed?: boolean;
@@ -423,6 +424,8 @@ export function serializeState(state: WireState): Uint8Array {
   extra('portalFrames', round.portalFrames);
   extra('hand', round.hand);
   extra('speedUp', round.speedUp === 'on' ? 2 : 1, round.speedUp !== undefined);
+  const moods = round.players.reduce((bits, p) => bits | (Math.max(0, BOT_MOODS.indexOf(p.mood ?? 'calm')) << (p.slotIndex * 2)), 0);
+  extra('moods', moods, moods !== 0);
   extra('soundEvents', state.soundEvents, state.soundEvents.length > 0);
   extra('borderSegments', state.borderSegments?.map(b => ({ color: b.color, segments: packTrails(b.segments) })), !!state.borderSegments?.length);
   extra('eraserUsed', true, !!state.eraserUsed);
@@ -502,6 +505,7 @@ export function deserializeState(
       doorTick: packed[4],
       players: (packed[5] ?? []).map((p): TronPlayerState => {
         const identity = players.find(i => i.slotIndex === p[0]);
+        const mood = ((extras.moods ?? 0) >> (p[0] * 2)) & 3;
         return {
           slotIndex: p[0] as SlotIndex,
           x: p[1], y: p[2], direction: p[3], alive: p[4],
@@ -509,6 +513,7 @@ export function deserializeState(
           nickname: identity?.nickname ?? '',
           equippedWeapon: unpackWeapon(p[5]), activeEffects: unpackEffects(p[6]),
           speed: p[7], moveCounter: p[8], tpCooldown: p[9], steer: p[10], action: p[11],
+          ...(mood > 0 && { mood: BOT_MOODS[mood]! }),
         };
       }),
       projectiles: unpackProjectiles(bytes(packed[7])),

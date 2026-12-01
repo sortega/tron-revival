@@ -37,6 +37,9 @@ function wrapDelta(d: number, size: number): number {
   return d;
 }
 
+import { moodOf } from './mood';
+import type { BotMood } from '../../types/game';
+
 export class HumanBot {
   readonly slot: SlotIndex;
   readonly planner: BotController;
@@ -53,6 +56,11 @@ export class HumanBot {
   private wasBlind = false;     // Were the colours scrambled a tick ago?
   /** Is the bot in a panic (something right ahead)? For tests and tuning. */
   panic = false;
+
+  /** What the bot is up to right now, for its face (design/local-and-ai.md, "Moods"). */
+  get mood(): BotMood {
+    return moodOf(this.planner.goalKind, this.panic);
+  }
 
   constructor(slot: SlotIndex, difficulty: BotDifficulty, rng: Rng = Math.random, options: HumanBotOptions = {}) {
     this.slot = slot;

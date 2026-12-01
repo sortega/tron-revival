@@ -127,6 +127,10 @@ export interface Bodyguard {
 }
 
 // Player state during gameplay (serializable for network)
+/** What a bot is up to, shown on its robot head (design/local-and-ai.md, "Moods"). */
+export type BotMood = 'calm' | 'hunt' | 'flee' | 'want';
+export const BOT_MOODS: readonly BotMood[] = ['calm', 'hunt', 'flee', 'want'];
+
 export interface TronPlayerState {
   slotIndex: SlotIndex;
   x: number;           // Fixed-point ×1000
@@ -142,6 +146,8 @@ export interface TronPlayerState {
   moveCounter: number;   // Slow-movement frame counter
   tpCooldown: number;    // Frames until portals work again for this player
   steer: number;         // Input applied this tick
+  /** A bot's mood, when it is not calm (set by the session that runs the bots) */
+  mood?: BotMood;
   action: boolean;
 }
 

@@ -119,6 +119,8 @@ A **bot** has a small robot head between its effect and its weapon (and on top o
 difficulty: green eyes and a smile (easy), yellow eyes and a grille (normal), red slanted
 eyes, teeth and horns (hard). The three 24 px sprites (`bot_easy`, `bot_normal`,
 `bot_hard`) are drawn by `scripts/make-bot-icons.mjs` in the manner of the item icons.
+While it drives, the face also shows the bot's mood — hunting, fleeing, wanting an item
+([local-and-ai.md](./local-and-ai.md), "Moods").
 Every machine must know the difficulty, so `GamePlayer.bot` carries it (`control` says
 `ai` only on the machine that runs the bot) and the roster of the game stream has it as an
 optional fifth field ([spectators.md](./spectators.md)).

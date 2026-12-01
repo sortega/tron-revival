@@ -782,7 +782,7 @@ export class TronRenderer {
         continue;
       }
       const bot = botOf(this.players.find(p => p.slotIndex === slotIndex)!);
-      key += `|${state.alive ? 1 : 0}${this.ridiculousDeathSlots.has(slotIndex) ? 'r' : ''}${bot ?? ''}`;
+      key += `|${state.alive ? 1 : 0}${this.ridiculousDeathSlots.has(slotIndex) ? 'r' : ''}${bot ?? ''}${state.mood ?? ''}`;
       const effect = state.activeEffects?.[0];
       if (effect) key += `,${effect.sprite}:${Math.ceil(effect.remainingFrames / TICK_RATE)}`;
       const weapon = state.equippedWeapon;
@@ -825,7 +825,9 @@ export class TronRenderer {
       // A robot head marks a bot, one face per difficulty; it goes grey with the panel
       const bot = player && botOf(player);
       if (bot && playerState && this.spriteAtlas?.isLoaded()) {
-        this.spriteAtlas.draw(ctx, `bot_${bot}`, panelX + STATUS_WIDTH / 2, y + BOT_ICON_Y);
+        // ...and per mood while it drives (design/local-and-ai.md, "Moods")
+        const face = playerState.mood ? `bot_${bot}_${playerState.mood}` : `bot_${bot}`;
+        this.spriteAtlas.draw(ctx, face, panelX + STATUS_WIDTH / 2, y + BOT_ICON_Y);
       }
 
       // The panel of a dead player, or of a slot nobody plays in, is grey

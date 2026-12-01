@@ -2,7 +2,7 @@
 // Used for local games (no transport) and by the host of a network game.
 
 import type { SlotIndex } from '../../types/lobby';
-import type { FrameEvents, GameConfig, GamePlayer, TronGameStateData, TronInput } from '../../types/game';
+import type { TronRoundState, FrameEvents, GameConfig, GamePlayer, TronGameStateData, TronInput } from '../../types/game';
 import { TronGameState } from '../TronGameState';
 import type { PixelGrid } from '../PixelGrid';
 import type { SmoothLinesData } from '../display/SmoothLines';
@@ -18,6 +18,7 @@ import { createRng } from '../rng';
 import { ByteRate } from './GameSession';
 import type { GameSession, HostTransport, NetworkStats, ViewState } from './GameSession';
 import { perfEnd, perfStart } from '../perf';
+import { MoodKeeper } from '../ai/mood';
 
 export interface HostSessionOptions {
   transport?: HostTransport;
@@ -73,6 +74,7 @@ export class HostSession implements GameSession {
   private readonly inputs = new Map<SlotIndex, TronInput>();
   private readonly localSlots = new Set<SlotIndex>();
   private bots: HumanBot[] = [];
+  private readonly moods = new Map<SlotIndex, MoodKeeper>();
   private lastFrame: TronGameStateData;
   private readonly bytesOut = new ByteRate();
   private readonly pings = new Map<SlotIndex, { t: number; receivedAt: number }>();
@@ -267,8 +269,27 @@ export class HostSession implements GameSession {
     perfEnd('serialize', t0);
     const speedUp = this.speedUpState(frame.round);
     if (speedUp) frame.round.speedUp = speedUp;
+    this.showMoods(frame.round);
     this.lastFrame = frame;
     this.emit(frame);
+  }
+
+  // The faces of the bots (design/local-and-ai.md, "Moods"): what each is up to while it
+  // drives, calm otherwise
+  private showMoods(round: TronRoundState): void {
+    for (const bot of this.bots) {
+      const player = round.players.find(p => p.slotIndex === bot.slot);
+      let keeper = this.moods.get(bot.slot);
+      if (!keeper) this.moods.set(bot.slot, keeper = new MoodKeeper());
+      if (!player || !player.alive || round.phase !== 'playing') {
+        if (player) delete player.mood;
+        keeper.reset();
+        continue;
+      }
+      const mood = keeper.update(bot.mood);
+      if (mood !== 'calm') player.mood = mood;
+      else delete player.mood;
+    }
   }
 
   // Deliver a frame to the local view and to every guest

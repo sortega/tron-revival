@@ -351,6 +351,33 @@ Under the human layer the bomb is noticed a `surprise` delay after launch, like 
 shot. What was measured is in [bots-territory.md](./bots-territory.md), "Shooting items
 and bombs".
 
+### Moods
+
+A bot's robot head in the side panel shows what the bot is up to, so that the people
+watching can read the fight:
+
+| Mood | Face | When (the planner's goal) |
+|------|------|---------------------------|
+| `calm` | the face of its difficulty | nothing in particular: taking room (`expand`), no goal |
+| `hunt` | slits under heavy brows, a hard mouth (frown, bared teeth, open jaws) | going after an enemy (`seek`), or after an item to shoot it before an enemy gets it (`deny`) |
+| `flee` | wide white eyes with small pupils, a trembling mouth, a drop of sweat | keeping away from an enemy with the upper hand (`flee`), a bomb coming for it (`defuse`), or the human layer's panic (something right ahead) |
+| `want` | a star in each eye, an open grin | driving to an item (`item`) |
+
+- The eyes and the antenna keep the colour of the difficulty (green, yellow, red) and
+  `hard` keeps its horns, so the difficulty reads in every mood. Twelve 24 px sprites:
+  `bot_{easy,normal,hard}` (calm, as before) and `bot_{difficulty}_{hunt,flee,want}`, all
+  drawn by `scripts/make-bot-icons.mjs` (`--preview file.png` shows them enlarged).
+- A mood is shown only while the bot is alive in a round being played; otherwise the
+  face is calm (and grey with the panel when dead).
+- Goals change many times a second. A face stays for at least half a second
+  (`MOOD_HOLD_TICKS` = 35) before the next one shows.
+- The session that runs the bots (`HostSession`) puts the mood in the frame
+  (`TronPlayerState.mood`, absent when calm). On the wire it is the extra `moods`: one
+  number, two bits per slot, sent only on ticks when some bot is not calm. The mood shows
+  what the bot **does**; with the human layer on, what it does can be based on what it
+  wrongly believes ([bots-human.md](./bots-human.md)).
+- Nothing in the simulation reads the mood.
+
 ### Round flow
 
 During `waiting_ready` a bot presses action once (after a short delay) if it is not marked
