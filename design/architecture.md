@@ -196,6 +196,11 @@ See [networking.md](./networking.md).
 
 ## Deployment
 
-`npm run build` produces static files (`dist/`); `npm run deploy` publishes them to GitHub
-Pages. TURN credentials are provided at build time through environment variables (see
-networking.md and `.env.example`).
+`npm run build` produces static files (`dist/`). They are published to GitHub Pages by
+the **Deploy** workflow (`.github/workflows/deploy.yml`), run by hand: `npm run deploy`
+starts it for `main` as pushed (`gh workflow run`), or Actions → Deploy → Run workflow.
+The workflow builds with the address of the TURN credentials Worker and can deploy that
+Worker too (`worker/turn`, the "worker" checkbox or `npm run deploy:worker`); what is
+secret in all this and where it lives is in networking.md, "TURN configuration".
+`npm run deploy:branch` is the old way (build here, push to the `gh-pages` branch), for a
+repository whose Pages still read that branch.

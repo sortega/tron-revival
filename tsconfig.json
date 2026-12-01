@@ -20,6 +20,6 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedIndexedAccess": true
   },
-  "include": ["src", "tests", "scripts/bench", "scripts/bots"],
+  "include": ["src", "tests", "scripts/bench", "scripts/bots", "worker/turn/src"],
   "exclude": ["scripts/bench/wasm/kernel.as.ts"]
 }

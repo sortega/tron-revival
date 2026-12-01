@@ -38,3 +38,7 @@ build/
 
 # Generated reports (npm run bots:trace)
 out/
+
+# Cloudflare Worker (worker/turn): local secrets and state
+.dev.vars
+.wrangler/

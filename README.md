@@ -40,7 +40,7 @@ npm run test:e2e     # Two headless Chromes playing a network game (needs Chrome
 npm run sim          # Bot statistics per level (for tuning the AI)
 
 npm run sprites      # Rebuild sprite sheet (after changing sprites-source/)
-npm run deploy       # Deploy to GitHub Pages
+npm run deploy       # Deploy to GitHub Pages (starts the Deploy workflow)
 ```
 
 The HTTPS certificates are optional: without `.certs/` the dev server uses plain HTTP
@@ -49,8 +49,8 @@ The HTTPS certificates are optional: without `.certs/` the dev server uses plain
 ### Multiplayer across networks (TURN)
 
 Direct peer-to-peer connections fail for roughly 10–15 % of player pairs (mobile data,
-strict firewalls). To cover them, configure a TURN relay at build time — copy
-`.env.example` to `.env.local` and see [design/networking.md](./design/networking.md).
+strict firewalls). To cover them the game needs a TURN relay: see
+[design/networking.md](./design/networking.md) (`.env.example` for local trials).
 The lobby warns when no TURN server is configured.
 
 Debug switches (URL parameters): `?lag=120&jitter=40` adds artificial latency,
@@ -61,18 +61,24 @@ Debug switches (URL parameters): `?lag=120&jitter=40` adds artificial latency,
 ### Deploy to GitHub Pages
 
 ```bash
-npm run deploy
+npm run deploy          # Starts the Deploy workflow for main, as pushed (needs the gh CLI)
+npm run deploy:worker   # The same, and also deploys the TURN credentials Worker
 ```
 
-This builds the project and publishes to the `gh-pages` branch. The game will be available at:
+The **Deploy** workflow (`.github/workflows/deploy.yml`, also under Actions → Deploy → Run
+workflow) builds the game and publishes it to GitHub Pages:
 `https://<username>.github.io/tron-revival/`
 
 ### First-time setup
 
-After the first deploy, enable GitHub Pages in repository settings:
-1. Go to Settings → Pages
-2. Set Source to "Deploy from a branch"
-3. Select `gh-pages` branch and `/ (root)` folder
+1. Settings → Pages → Source: **GitHub Actions**.
+2. For players behind strict networks, set up the TURN relay: a Cloudflare TURN key, the
+   Worker in `worker/turn` and two values in the repository's Actions settings. The steps,
+   and why no secret ends up in the published game, are in
+   [design/networking.md](./design/networking.md) ("TURN configuration").
+
+`npm run deploy:branch` is the old way: it builds locally and pushes to the `gh-pages`
+branch, for a repository whose Pages source is still "Deploy from a branch".
 
 ## 📁 Project Structure
 

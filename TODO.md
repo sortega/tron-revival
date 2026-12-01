@@ -11,9 +11,12 @@ a real device
 
 ## Needs a real device or the owner
 
-- [ ] **Provision a TURN service and set the env vars for the deployed build** (Cloudflare
-      Realtime TURN recommended; see `design/networking.md`). Until then players behind
-      carrier-grade NAT cannot connect, and the lobby says so
+- [ ] **Switch on the TURN relay** (`design/networking.md`, "Setting it up": the Worker and
+      the Deploy workflow are in the repository, untried against Cloudflare): create the
+      TURN key, set `TURN_KEY_ID`, the Worker secret, the `CLOUDFLARE_API_TOKEN` secret and
+      the `VITE_ICE_SERVERS_URL` variable, switch Pages to GitHub Actions; then check with
+      `?relay=1` and with a phone on mobile data. Until then players behind carrier-grade
+      NAT cannot connect, and the lobby says so
 - [x] **Verify across networks** (phone on mobile data ↔ laptop on Wi-Fi)
 - [ ] **Touch controls on a real phone**: pick a winner among BUTTONS, POINT and STICK,
       tune it, remove the losers (and nipplejs with the old stick)

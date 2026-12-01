@@ -61,22 +61,80 @@ account is needed. Options evaluated:
 
 | Option | Cost | Setup | Notes |
 |--------|------|-------|-------|
-| **Cloudflare Realtime TURN** | 1 000 GB/month free | Cloudflare account + a ~20-line Worker that mints short-lived credentials | Recommended. Global anycast, credentials not exposed |
+| **Cloudflare Realtime TURN** | 1 000 GB/month free | Cloudflare account + a small Worker that mints short-lived credentials (`worker/turn`) | **Chosen.** Global anycast, credentials not exposed |
 | **Metered.ca** | 500 MB–20 GB/month free | Account; REST endpoint returns ICE servers given an API key | Easiest; the API key is visible in the client (quota can be abused) |
 | Self-hosted coturn | VPS (~$5/month) | Run coturn, open UDP ports | Full control |
 | WebSocket relay fallback (e.g. PartyKit / Durable Objects) | Free tiers | Custom server code | Not P2P; only worth it if TURN proves insufficient |
 
-The client supports any of them through build-time environment variables (`.env.local`,
-see `.env.example`):
+#### What is secret, and where it lives
+
+Everything in a `VITE_*` variable is **copied into the public JavaScript bundle**. A
+credential built into the game is published with it, whether it came from `.env.local` or
+from a GitHub Actions secret: the secret store hides it from the repository, not from
+whoever opens `dist/assets/index-*.js`. Static TURN credentials (`VITE_TURN_USERNAME`,
+`VITE_TURN_CREDENTIAL`) can therefore never be secret; they remain only for trying a relay
+out locally.
+
+The deployed game uses the other way: the long-lived secret stays in a **Cloudflare
+Worker**, and the browser asks the Worker for credentials that expire.
 
 ```
-# Either static credentials...
-VITE_TURN_URLS=turn:turn.example.com:3478?transport=udp,turns:turn.example.com:5349?transport=tcp
+GitHub Actions ── build (VITE_ICE_SERVERS_URL = the Worker's URL) ──► GitHub Pages
+browser ── GET /ice ──► Worker ── Bearer <TURN key token> ──► Cloudflare Realtime TURN
+browser ◄── { iceServers } good for 4 hours ──┘
+```
+
+| Value | Secret? | Lives in |
+|-------|---------|----------|
+| TURN key **API token** (long-lived) | yes | A secret of the Worker (`wrangler secret put TURN_KEY_API_TOKEN`). Never in git, in GitHub or in the bundle |
+| TURN key id | no | `worker/turn/wrangler.toml` |
+| Cloudflare API token that deploys the Worker | yes | GitHub Actions secret `CLOUDFLARE_API_TOKEN`, read only by the `worker` job |
+| The Worker's URL | no | GitHub Actions **variable** `VITE_ICE_SERVERS_URL`, built into the bundle |
+| The credentials the Worker hands out | for 4 hours | The browser's memory |
+
+**The Worker** (`worker/turn/`, `handle` in `src/handler.ts`): `GET /ice` asks Cloudflare
+for ICE servers for its key
+(`POST https://rtc.live.cloudflare.com/v1/turn/keys/<id>/credentials/generate-ice-servers`,
+`{ "ttl": 14400 }`) and passes them on, without the port 53 addresses that browsers
+block. A failure upstream is a 502 and the game carries on with STUN only
+(`src/network/ice.ts` already falls back, after 4 s at most).
+
+**What this protects and what it does not.** The token cannot be read by anybody. The
+Worker itself is public, though: it answers only requests whose `Origin` is the game's
+(`ALLOWED_ORIGINS`: the published site and local development) and sets CORS for those
+only, which keeps other websites from using the relay from a browser — a script can send
+any `Origin` it likes. Against that there are the 4 hours of the credentials, Cloudflare's
+free allowance (1 000 GB a month) and the dashboard: a key can be revoked and replaced
+(`wrangler secret put` again, new id in `wrangler.toml`) without rebuilding the game.
+A static site without accounts cannot do better.
+
+#### Setting it up (once, by the owner)
+
+1. Cloudflare dashboard → Realtime → TURN → create a TURN key. Put its **id** in
+   `worker/turn/wrangler.toml` (`TURN_KEY_ID`); keep its **API token** for step 3.
+2. Cloudflare → My Profile → API Tokens → create one from the "Edit Cloudflare Workers"
+   template → GitHub repository → Settings → Secrets and variables → Actions → new
+   **secret** `CLOUDFLARE_API_TOKEN`.
+3. `cd worker/turn && npm install && npx wrangler deploy`, then
+   `npx wrangler secret put TURN_KEY_API_TOKEN` and paste the token of step 1 (it goes
+   straight to Cloudflare).
+4. The deploy prints the Worker's address. GitHub → the same page → **Variables** → new
+   variable `VITE_ICE_SERVERS_URL` = `https://teratron-turn.<account>.workers.dev/ice`.
+5. GitHub → Settings → Pages → Source: **GitHub Actions**.
+6. `npm run deploy` (Actions → Deploy). Open the game with `?relay=1` in two tabs: if they
+   connect, the relay works.
+
+#### Development
+
+The same variables in `.env.local` (see `.env.example`):
+
+```
+# The Worker (the published one answers http(s)://localhost:3000 too), or `wrangler dev`
+VITE_ICE_SERVERS_URL=https://teratron-turn.<account>.workers.dev/ice
+# Static credentials: for local trials only, they end up in the bundle
+VITE_TURN_URLS=turn:turn.example.com:3478?transport=udp
 VITE_TURN_USERNAME=user
 VITE_TURN_CREDENTIAL=secret
-# ...or an endpoint returning a JSON array of RTCIceServer objects
-# (Cloudflare Worker, Metered credentials URL)
-VITE_ICE_SERVERS_URL=https://example.workers.dev/ice
 ```
 
 `src/network/ice.ts` resolves these (fetching the URL when given, with a timeout and a
