@@ -1,14 +1,14 @@
 // The "how to play" card: a dialog over whatever screen opened it.
 // See design/how-to-play.md.
 
-import { MYSTERY_LINE, MYSTERY_SPRITE, itemEntries } from '../game/howToPlay';
+import { itemEntries } from '../game/howToPlay';
 import type { ItemEntry } from '../game/howToPlay';
 import { CONTROL_SCHEMES, SHARED_SCHEMES } from '../game/input/controlSchemes';
 import { SPRITE_HASH } from '../game/spriteHash';
 import { escapeHtml } from '../util/html';
 
 const ATLAS = `${import.meta.env.BASE_URL}assets/sprites/items.${SPRITE_HASH}`;
-const ICON_SCALE = 2;
+const ICON_SCALE = 2;   // Items are 20 px; the portal (40 px) is shown at its own size
 
 type Frames = Record<string, { frame: { x: number; y: number; w: number; h: number } }>;
 let frames: Promise<{ frames: Frames; size: { w: number; h: number } } | null> | null = null;
@@ -22,7 +22,8 @@ function loadFrames(): NonNullable<typeof frames> {
   return frames;
 }
 
-const icon = (sprite: string): string => `<span class="howto-icon" data-sprite="${sprite}"></span>`;
+const icon = (sprite: string, scale = ICON_SCALE): string =>
+  `<span class="howto-icon" data-sprite="${sprite}" data-scale="${scale}"></span>`;
 
 function itemRow(item: ItemEntry): string {
   return `
@@ -72,19 +73,16 @@ function cardHtml(): string {
         <p class="howto-text"><b>Square</b> items are weapons: you keep one until it runs out, and fire it with action.
           Picking up another replaces it.</p>
         <ul class="howto-items">${weapons.map(itemRow).join('')}</ul>
-        <ul class="howto-items">
-          <li class="howto-item">
-            ${icon(MYSTERY_SPRITE)}
-            <div>
-              <div class="howto-item-name">Mystery</div>
-              <div class="howto-item-line">${escapeHtml(MYSTERY_LINE)}</div>
-            </div>
-          </li>
-        </ul>
 
         <h3 class="ui-heading">The arena</h3>
+        <div class="howto-item howto-portal">
+          ${icon('portal_01', 1)}
+          <div>
+            <div class="howto-item-name">Portals</div>
+            <div class="howto-item-line">They come in pairs: drive into one, come out of the other.</div>
+          </div>
+        </div>
         <ul class="howto-list">
-          <li><b>Portals</b> come in pairs: drive into one, come out of the other.</li>
           <li>Some levels have dangers of their own: doors that close, guns, a hand.</li>
         </ul>
 
@@ -127,11 +125,12 @@ export function showHowToPlay(): void {
     for (const el of overlay.querySelectorAll<HTMLElement>('.howto-icon[data-sprite]')) {
       const frame = atlas.frames[el.dataset.sprite ?? '']?.frame;
       if (!frame) continue;
-      el.style.width = `${frame.w * ICON_SCALE}px`;
-      el.style.height = `${frame.h * ICON_SCALE}px`;
+      const scale = Number(el.dataset.scale) || ICON_SCALE;
+      el.style.width = `${frame.w * scale}px`;
+      el.style.height = `${frame.h * scale}px`;
       el.style.backgroundImage = `url(${ATLAS}.png)`;
-      el.style.backgroundSize = `${atlas.size.w * ICON_SCALE}px ${atlas.size.h * ICON_SCALE}px`;
-      el.style.backgroundPosition = `-${frame.x * ICON_SCALE}px -${frame.y * ICON_SCALE}px`;
+      el.style.backgroundSize = `${atlas.size.w * scale}px ${atlas.size.h * scale}px`;
+      el.style.backgroundPosition = `-${frame.x * scale}px -${frame.y * scale}px`;
     }
   });
 }

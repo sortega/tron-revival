@@ -38,11 +38,13 @@ In this order, short enough to read in a minute; English, like the rest of the i
      replaces the one you had.
    Every item of the game with its icon (from the sprite sheet, twice its size), its name
    and one line on what it does, with how long it lasts or how many shots it has — taken
-   from the item definitions, so the card cannot disagree with the game. Then the mystery
-   item, which is drawn exactly like *Swap* (the triangle with a question mark) and may be
-   any of the others.
-4. **The arena** — portals (in one, out the other), and that some levels have their own
-   dangers (doors, guns, a hand).
+   from the item definitions, so the card cannot disagree with the game. The mystery
+   item is drawn exactly like *Swap* (the triangle with a question mark), so the two are
+   **one entry**, "Swap or mystery", under that icon, shown once: everybody swaps places,
+   or it is any other item in disguise.
+4. **The arena** — portals (in one, out the other), with a portal drawn beside the line
+   (first frame of its animation, at its size in the game), and that some levels have
+   their own dangers (doors, guns, a hand).
 5. **Rounds** — everybody presses action to start the next one; in teams the score is the
    team's.
 
@@ -72,4 +74,4 @@ thing worth knowing ("avoid it", "do not fire it at a wall in front of you").
   is no line for an item that does not exist; durations and ammunition come out right.
 - Browser (`tests/e2e/menu.e2e.mjs`): the button opens the card from the menu, the local
   set-up and (in `network.e2e.mjs`) the lobby without leaving them; all the items are
-  there with an icon; Escape and ✕ close it; on a phone it fits the width and scrolls.
+  there with an icon, the mystery is told once and the portal is drawn; Escape and ✕ close it; on a phone it fits the width and scrolls.

@@ -24,6 +24,7 @@ describe('how to play: the items', () => {
     expect(amount('glock')).toBe('20 shots');
     expect(amount('bomb')).toBe('1 use');
     expect(amount('uzi')).toBe('10 s');
+    expect(automatic.filter(e => /mystery/i.test(e.name + e.line)).map(e => e.name)).toEqual(['Swap or mystery']);
     expect([...automatic, ...weapons].every(e => e.line !== '' && e.name !== '')).toBe(true);
   });
 });

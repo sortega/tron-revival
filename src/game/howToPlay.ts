@@ -11,7 +11,7 @@ export const ITEM_LINES: Record<string, string> = {
   crossing: 'You can cross your own trail. Other trails still kill.',
   shield: 'Nothing stops you: drive through trails and walls.',
   eraser: 'Wipes every trail off the arena, and unlocks the borders.',
-  random_item: 'Everybody swaps places. Find yourself again, quickly.',
+  random_item: 'Everybody swaps places. Or it is another item in disguise: take it to find out.',
   bodyguard_item: 'A satellite orbits you: it stops shots and kills whoever comes close.',
   reverse: 'Your left and right are swapped. Avoid it.',
   automatic_slow: 'You drive slower.',
@@ -27,9 +27,8 @@ export const ITEM_LINES: Record<string, string> = {
   slow: 'Hold action to slow everybody else down.',
 };
 
-/** The mystery item is drawn like Swap. */
+/** The mystery item is drawn like Swap, so the card tells both under that one icon. */
 export const MYSTERY_SPRITE = 'random_item';
-export const MYSTERY_LINE = 'Looks just like Swap, and may be any of the others. You find out when you take it.';
 
 export interface ItemEntry {
   name: string;
@@ -46,7 +45,7 @@ function amountOf(item: ItemDefinition): string {
 }
 
 const entry = (item: ItemDefinition): ItemEntry => ({
-  name: item.name, sprite: item.sprite, line: ITEM_LINES[item.sprite] ?? '', amount: amountOf(item),
+  name: item.sprite === MYSTERY_SPRITE ? `${item.name} or mystery` : item.name, sprite: item.sprite, line: ITEM_LINES[item.sprite] ?? '', amount: amountOf(item),
 });
 
 /** Every item of the game, as the card lists it. */

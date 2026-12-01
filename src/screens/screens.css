@@ -101,6 +101,7 @@
 .howto-item-name { color: #0ff; font-weight: bold; font-size: 0.9rem; }
 .howto-amount { color: #888; font-weight: normal; font-size: 0.8rem; margin-left: 0.3rem; }
 .howto-item-line { font-size: 0.82rem; line-height: 1.35; color: #bbb; }
+.howto-portal { margin-bottom: 0.5rem; align-items: center; }
 .howto-open { white-space: nowrap; }
 .menu-howto { margin-top: 0.5rem; background: rgba(0, 34, 17, 0.8); }
 

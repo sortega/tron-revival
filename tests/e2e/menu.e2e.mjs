@@ -81,7 +81,9 @@ try {
       const panel = document.querySelector('.howto-panel').getBoundingClientRect();
       const body = document.querySelector('.howto-body');
       return {
-        items: document.querySelectorAll('.howto-item').length,
+        items: document.querySelectorAll('.howto-items .howto-item').length,
+        mysteries: [...document.querySelectorAll('.howto-item-name')].filter(el => /mystery/i.test(el.textContent)).length,
+        portal: document.querySelector('.howto-portal .howto-icon[data-sprite="portal_01"]')?.getBoundingClientRect().width,
         icons: [...document.querySelectorAll('.howto-icon[data-sprite]')].filter(el => el.getBoundingClientRect().width === 40).length,
         inside: panel.left >= 0 && panel.right <= window.innerWidth && panel.top >= 0 && panel.bottom <= window.innerHeight,
         noSideScroll: body.scrollWidth <= body.clientWidth && document.documentElement.scrollWidth <= window.innerWidth,
@@ -91,7 +93,8 @@ try {
       };
     });
     check(`${name}: HOW TO PLAY opens a card with every item and its icon, over the menu`,
-      card.items === 17 && card.icons === 17 && card.menuStillThere, JSON.stringify(card));
+      card.items === 16 && card.icons === 17 && card.menuStillThere, JSON.stringify(card));
+    check(`${name}: the mystery is told once, with Swap, and the portal is drawn`, card.mysteries === 1 && card.portal === 40, JSON.stringify(card));
     check(`${name}: the card fits the window and scrolls inside itself`, card.inside && card.noSideScroll && card.closeInView && (card.scrolls || viewport.height > 780), JSON.stringify(card));
     if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/howto-${name.replace(/ /g, '-')}.png` });
     if (touch) await page.tap('#howtoClose'); else await page.keyboard.press('Escape');
