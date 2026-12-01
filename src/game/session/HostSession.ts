@@ -24,6 +24,11 @@ export interface HostSessionOptions {
   rng?: Rng;
   /** Millisecond clock (injectable for tests). */
   now?: () => number;
+  /**
+   * Start the countdown of the first round at once instead of waiting for everybody to
+   * press action (tests and benchmarks; design/architecture.md, "Round flow").
+   */
+  startAtOnce?: boolean;
   /** Strength of the bots' human imperfections: 0 = none, 1 = as designed (design/bots-human.md). */
   botHumanisation?: number;
   /**
@@ -84,6 +89,7 @@ export class HostSession implements GameSession {
     this.transport = options.transport ?? null;
     this.now = options.now ?? (() => performance.now());
     this.game = new TronGameState(config.players, config.gameMode, config.levelMode, options.rng);
+    if (!options.startAtOnce) this.game.awaitFirstReady();
     this.players = config.players;
 
     this.rng = options.rng ?? Math.random;

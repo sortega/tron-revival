@@ -61,7 +61,8 @@ was distracting.
 
 ### When seats change
 
-When a round starts, and **during its countdown**: if the plan changes while the
+When a round starts, **while the game waits for everybody to be ready for the first
+round**, and **during a countdown**: if the plan changes while the
 countdown runs (somebody pressed READY out of habit and then WATCH, or asks to play just
 as the round begins), the round is set up again with the new players and the countdown
 starts over. Once the round is being played nothing changes until it is over. A game that

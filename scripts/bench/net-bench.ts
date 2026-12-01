@@ -134,7 +134,7 @@ function run(scene: Scene, ticks: number, seed = 12345): Totals {
     })),
     gameMode: 'ffa', levelMode: scene.level,
   };
-  const session = new HostSession(config, { rng: createRng(seed), transport, now: () => 0 });
+  const session = new HostSession(config, { startAtOnce: true, rng: createRng(seed), transport, now: () => 0 });
   const game = session.game;
   const humans = scene.players.map((kind, i) => kind === 'human' ? wanderer(createRng(seed + 1 + i)) : null);
   const inputs = new Map<SlotIndex, TronInput>();

@@ -454,6 +454,17 @@ export class TronGameState {
     );
   }
 
+  /**
+   * Wait for everybody to press action before the first round (design/architecture.md,
+   * "Round flow"): the round set up by the constructor is kept, its countdown starts when
+   * all are ready. Until a round has been played `roundWinner` is null.
+   */
+  awaitFirstReady(): void {
+    this.phase = 'waiting_ready';
+    this.readyLockTicks = 0;
+    this.playersReady.clear();
+  }
+
   // Process one game tick (called at ~70fps by host)
   tick(inputs: Map<SlotIndex, TronInput>): void {
     // Clear frame trail segments
@@ -1759,6 +1770,13 @@ export class TronGameState {
   }
 
   private tickWaitingReady(inputs: Map<SlotIndex, TronInput>): void {
+    // Before the first round seats change hands at once, as in a countdown
+    // (design/spectators.md): the table shows who is going to play
+    if (this.roundWinner === null && this.nextPlayers) {
+      this.initRound();
+      this.awaitFirstReady();
+      return;
+    }
     // Explosions and portals keep animating; projectiles and bodyguards are frozen
     this.tickVisualEffects(true);
 
@@ -1790,6 +1808,15 @@ export class TronGameState {
     const staying = next === null ? this.playerConfigs : this.playerConfigs.filter(c =>
       next.some(n => n.slotIndex === c.slotIndex && n.owner === c.owner));
     if (staying.every(c => this.playersReady.has(c.slotIndex)) && (staying.length > 0 || !locked)) {
+      if (this.roundWinner === null) {
+        // Before the first round: the round that is set up starts (with the new players,
+        // if seats changed meanwhile: see tickCountdown)
+        this.phase = 'countdown';
+        this.countdown = COUNTDOWN_SECONDS;
+        this.playersReady.clear();
+        this.prevActionState.clear();
+        return;
+      }
       this.currentRound++;
       // On to the next of the chosen levels (the same one if there is only one)
       this.currentLevelIndex = nextLevelIndex(this.levelMode, this.currentLevelIndex);

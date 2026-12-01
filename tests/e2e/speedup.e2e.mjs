@@ -80,6 +80,9 @@ try {
   let stayedOn = true;
   let released = null;
   // Rounds in which two bots outlive the human by more than a second are what we are after
+  // The first round waits for the human to be ready
+  check('the game waits for the human before the first round', (await state()).phase === 'waiting_ready');
+  await page.keyboard.press('Space', { delay: 100 });
   for (let attempt = 0; attempt < 12 && fastMs < 4000; attempt++) {
     await until('a round being played', s => s.phase === 'playing', 30);
     await perf();
