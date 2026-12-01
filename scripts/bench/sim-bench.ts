@@ -206,7 +206,7 @@ function buildSession(s: Scenario, seed: number): {
     close: () => {},
   } : undefined;
   const config = makeConfig(s);
-  const session = new HostSession(config, { startAtOnce: true, rng: createRng(seed), transport, now: () => performance.now() });
+  const session = new HostSession(config, { rng: createRng(seed), transport, now: () => performance.now() });
   let guest: GuestSession | null = null;
   if (s.guest) {
     guestTransport = { sendInput: () => {}, onState: null, onHostDisconnected: null, close: () => {} };
@@ -307,7 +307,7 @@ function fingerprint(): Record<string, string> {
     const wireHash = createHash('sha256');
     const transport: HostTransport = { onInput: null, broadcastState: (data) => { wireHash.update(data); }, close: () => {} };
     // A fixed clock: pongs and byte rates must not leak wall time into the wire hash
-    const session = new HostSession(makeConfig({ ...c }), { startAtOnce: true, rng: createRng(c.seed), transport, now: () => 0 });
+    const session = new HostSession(makeConfig({ ...c }), { rng: createRng(c.seed), transport, now: () => 0 });
     session.onFrame = (frame: TronGameStateData) => {
       hash.update(JSON.stringify(frame));
       stateHash.update(JSON.stringify([frame.round, frame.match, frame.deaths, frame.soundEvents]));

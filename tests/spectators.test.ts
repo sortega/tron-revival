@@ -53,7 +53,7 @@ function botGame(level: string, seed: number, players: GamePlayer[] = [bot(0), b
   net.enableSpectatorStream();
   const config: GameConfig = { players, gameMode: 'ffa', levelMode: level };
   const host = new HostSession(config, {
-    startAtOnce: true, transport: net.hostTransport, rng: createRng(seed), now: net.now,
+    transport: net.hostTransport, rng: createRng(seed), now: net.now,
     onRosterApplied: (roster) => net.setRoles(new Map(
       roster.filter(p => p.owner && p.owner !== 'ai').map(p => [p.owner!, p.slotIndex]))),
   });

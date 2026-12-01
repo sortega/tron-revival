@@ -151,20 +151,6 @@ async function nextRound(host, players) {
   }
   throw new Error('next round did not start');
 }
-// A game begins waiting for its players to be ready: those among `pages` who play press
-// action until the first countdown starts
-async function startFirst(host, pages) {
-  for (let i = 0; i < 20; i++) {
-    const v = await host.evaluate(() => ({ phase: window.__teratron.view().round.phase, ready: window.__teratron.view().match.playersReady }));
-    if (v.phase !== 'waiting_ready') return;
-    for (const p of pages) {
-      const slot = await mySlot(p);
-      if (slot !== null && !v.ready.includes(slot)) await p.keyboard.press('Space', { delay: 60 });
-    }
-    await host.waitForTimeout(250);
-  }
-  throw new Error('first round did not start');
-}
 // Make sure a round is being played (the idle players may have crashed meanwhile)
 async function ensurePlaying(host, players) {
   if ((await view(host)).phase === 'waiting_ready') await nextRound(host, players);
@@ -187,8 +173,6 @@ try {
   await host.waitForFunction(() => !document.querySelector('#startGameBtn')?.disabled, null, { timeout: 15000 });
   await host.click('#startGameBtn');
   await Promise.all([inGame(host), inGame(guest)]);
-  check('the game waits for its players to be ready', (await view(host)).phase === 'waiting_ready');
-  await startFirst(host, [host, guest]);
   check('game started with host, guest and a bot', (await view(host)).players.length === 3, code);
 
   // --- Join code on the game screen ---
@@ -407,12 +391,10 @@ try {
   await host.click('#startGameBtn');
   await Promise.all([host, guest, spec, phone, spec2].map(p => inGame(p)));
   // (Watchy and Guesty asked to play during the first game and are still in the queue.
-  // Seats change hands while the game waits for the first ready-up: Watchy replaces the
-  // bot at once)
+  // Seats change hands during the countdown too: Watchy replaces the bot at once)
   await spec2.waitForFunction(() => window.__teratron.config.players.some(p => p.control.type === 'local'), null, { timeout: 15000 });
-  check('second game: players play, the first in the queue replaces the bot before the first round, the rest watch',
+  check('second game: players play, the first in the queue replaces the bot during the countdown, the rest watch',
     (await mySlot(host)) === 0 && (await mySlot(phone)) === 1 && (await mySlot(spec2)) === 2 && (await mySlot(spec)) === 3 && (await mySlot(guest)) === null);
-  await startFirst(host, [host, guest, spec, phone, spec2]);
 
   // --- The host steps down: it keeps simulating, and those who were waiting get in ---
   // (from the round summary, which offers it; Guesty, still queued, takes the seat)

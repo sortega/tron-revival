@@ -78,15 +78,8 @@ Rules of the layering:
   used by bots). The pristine level is kept separately and restored at round start and by
   the Eraser item; weapons damage the live grid, and the renderer shows the damage.
 - Movement rules shared between host and guest prediction live in `movement.ts`.
-- Round flow: `waiting_ready` → `countdown` → `playing` → `waiting_ready` (everyone presses
-  action to toggle "ready"; the next round starts when all are). A game **begins** in
-  `waiting_ready` too, so that the first round does not start before everybody is at
-  their controls: the arena of the first level is shown under the table (`GET READY`, all
-  scores 0, no cups or skulls; `roundWinner` is `null`, which is what tells this wait from
-  the one after a round), and when all are ready the countdown of that same round runs —
-  the level and the round number do not advance, and there is no ready lock. Bots ready
-  up by themselves, so a game of bots only starts on its own. Seats that change hands
-  during this first wait do so at once, as during a countdown ([spectators.md](./spectators.md)). In network games the players can change at
+- Round flow: `countdown` → `playing` → `waiting_ready` (everyone presses action to toggle
+  "ready"; the next round starts when all are). In network games the players can change at
   that point ([spectators.md](./spectators.md)). Action presses are ignored for the first
   `READY_LOCK_TICKS` (70 ticks = 1 s) of `waiting_ready`, so a shot fired as the round
   ends is not taken as "ready". A button held through the lock must be released and

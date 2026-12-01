@@ -104,10 +104,6 @@ try {
   await host.click('#startGameBtn');
   await Promise.all([inGame(host), inGame(guest)]);
   check('both enter the game', true);
-  // The first round starts when both have pressed action
-  check('the game waits for its players to be ready', (await view(host)).phase === 'waiting_ready');
-  await host.keyboard.press('Space', { delay: 80 });
-  await guest.keyboard.press('Space', { delay: 80 });
   await guest.waitForFunction(() => window.__teratron.view()?.round.phase === 'playing', null, { timeout: 15000 });
   const start = await view(guest);
   check('three players in the game', start.players.length === 3);

@@ -43,7 +43,7 @@ function makeRig(link: LinkOptions, opts: {
 } = {}): Rig {
   const net = new SimNet(opts.seed ?? 1);
   const cfg = config(opts.hostControl ?? { type: 'local', scheme: 'solo' }, opts.level);
-  const host = new HostSession(cfg, { startAtOnce: true, transport: net.hostTransport, rng: createRng(opts.seed ?? 1), now: net.now });
+  const host = new HostSession(cfg, { transport: net.hostTransport, rng: createRng(opts.seed ?? 1), now: net.now });
   if (opts.level && opts.level !== 'blank') host.setLevelObstacles(host.game.currentLevelIndex, loadLevelGrid(opts.level));
   const guest = new GuestSession(net.addGuest(1, link), 1, cfg.players, { now: net.now, predict: opts.predict, extrapolate: opts.extrapolate });
   const rig: Rig = {
@@ -364,7 +364,7 @@ describe('speeding up', () => {
       { slotIndex: 2, nickname: 'Bot A', color: FFA_COLORS[2], control: { type: 'ai', difficulty: 'normal' } },
       { slotIndex: 3, nickname: 'Bot B', color: FFA_COLORS[3], control: { type: 'ai', difficulty: 'normal' } },
     );
-    const host = new HostSession(cfg, { startAtOnce: true, transport: net.hostTransport, rng: createRng(3), now: net.now });
+    const host = new HostSession(cfg, { transport: net.hostTransport, rng: createRng(3), now: net.now });
     const guest = new GuestSession(net.addGuest(1, { delayMs: 40, jitterMs: 20 }), 1, cfg.players, { now: net.now });
 
     const mirror = new PixelGrid();

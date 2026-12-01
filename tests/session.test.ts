@@ -19,7 +19,7 @@ function localConfig(): GameConfig {
 
 describe('HostSession (local game)', () => {
   it('delivers every frame once, starting with the initial frame', () => {
-    const session = new HostSession(localConfig(), { startAtOnce: true, rng: createRng(1), now: () => 0 });
+    const session = new HostSession(localConfig(), { rng: createRng(1), now: () => 0 });
     const frames: TronGameStateData[] = [];
     session.onFrame = f => frames.push(f);
     expect(session.getViewState().round.phase).toBe('countdown');
@@ -31,36 +31,8 @@ describe('HostSession (local game)', () => {
     expect(session.runsInBackground).toBe(false);
   });
 
-  it('waits for the human to press action before the first round, on the same level and round', () => {
-    const session = new HostSession(localConfig(), { rng: createRng(1), now: () => 0 });
-    const view = () => session.getViewState();
-    expect(view().round.phase).toBe('waiting_ready');
-    expect(view().round.roundWinner).toBeNull();
-    const level = view().match.currentLevelIndex;
-    const idle = new Map([[0 as SlotIndex, { steer: 0, action: false }]]);
-    for (let i = 0; i < 300; i++) session.step(idle);
-    expect(view().round.phase).toBe('waiting_ready');
-    expect(view().match.playersReady).toEqual([1]); // The bot readied up by itself
-    // No ready lock: the first press counts
-    session.step(new Map([[0 as SlotIndex, { steer: 0, action: true }]]));
-    expect(view().round.phase).toBe('countdown');
-    expect(view().match.currentRound).toBe(1);
-    expect(view().match.currentLevelIndex).toBe(level);
-    expect(view().match.playersReady).toEqual([]);
-    for (let i = 0; i < 70 * 5 && view().round.phase === 'countdown'; i++) session.step(idle);
-    expect(view().round.phase).toBe('playing');
-  });
-
-  it('starts by itself when only bots play', () => {
-    const config = buildLocalConfig({ slots: ['ai-easy', 'ai-easy', 'off', 'off'], gameMode: 'ffa', levelMode: 'blank' });
-    const session = new HostSession(config, { rng: createRng(4), now: () => 0 });
-    expect(session.getViewState().round.phase).toBe('waiting_ready');
-    for (let i = 0; i < 70 * 6 && session.getViewState().round.phase !== 'playing'; i++) session.step(new Map());
-    expect(session.getViewState().round.phase).toBe('playing');
-  });
-
   it('applies local input and lets bots drive their own slots', () => {
-    const session = new HostSession(localConfig(), { startAtOnce: true, rng: createRng(2), now: () => 0 });
+    const session = new HostSession(localConfig(), { rng: createRng(2), now: () => 0 });
     const left = new Map<SlotIndex, { steer: number; action: boolean }>([[0, { steer: -1, action: false }]]);
     // Input for the bot slot must be ignored
     left.set(1, { steer: 1, action: true });
@@ -80,7 +52,7 @@ describe('HostSession (local game)', () => {
   it('bots ready up so an all-bot game keeps going', () => {
     const config = localConfig();
     config.players[0]!.control = { type: 'ai', difficulty: 'easy' };
-    const session = new HostSession(config, { startAtOnce: true, rng: createRng(3), now: () => 0 });
+    const session = new HostSession(config, { rng: createRng(3), now: () => 0 });
     for (let i = 0; i < 70 * 240 && session.game.currentRound < 3; i++) session.step(new Map());
     expect(session.game.currentRound).toBeGreaterThanOrEqual(3);
   }, 60_000);
@@ -122,7 +94,7 @@ describe('speeding up', () => {
   it('speeds up while asked to once only bots are alive, and not after the round ends', () => {
     const config = localConfig();
     config.players.push({ slotIndex: 2, nickname: 'Bot 2', color: FFA_COLORS[2], control: { type: 'ai', difficulty: 'normal' } });
-    const session = new HostSession(config, { startAtOnce: true, rng: createRng(5), now: () => 0 });
+    const session = new HostSession(config, { rng: createRng(5), now: () => 0 });
     // The human circles into its own trail
     const circling = new Map<SlotIndex, { steer: number; action: boolean }>([[0, { steer: -1, action: false }]]);
     const speedUp = (): string | undefined => session.getViewState().round.speedUp;
@@ -162,7 +134,7 @@ describe('speeding up', () => {
   }, 60_000);
 
   it('never offers to speed up while a human is alive', () => {
-    const session = new HostSession(localConfig(), { startAtOnce: true, rng: createRng(6), now: () => 0 });
+    const session = new HostSession(localConfig(), { rng: createRng(6), now: () => 0 });
     for (let i = 0; i < 70 * 20; i++) {
       // Wavy steering keeps the human alive for a while
       session.step(new Map([[0 as SlotIndex, { steer: i % 90 < 30 ? 1 : i % 90 < 60 ? -1 : 0, action: false }]]));
