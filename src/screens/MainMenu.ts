@@ -3,6 +3,7 @@
 import type { Screen, ScreenManager } from './ScreenManager';
 import { escapeHtml } from '../util/html';
 import { normalizeRoomCode } from '../network/roomCode';
+import { MenuBackground, menuBackgroundWanted } from './MenuBackground';
 
 export class MainMenu implements Screen {
   private container: HTMLElement;
@@ -11,6 +12,8 @@ export class MainMenu implements Screen {
   private showingJoinInput: boolean = false;
 
   private message: string | undefined;
+  // A game between bots behind the menu (design/screen-layout.md)
+  private background: MenuBackground | null = null;
 
   constructor(container: HTMLElement, screenManager: ScreenManager, message?: string) {
     this.container = container;
@@ -22,6 +25,7 @@ export class MainMenu implements Screen {
     // Layout: screens.css and design/screen-layout.md
     this.container.innerHTML = `
       <div class="ui-screen menu-screen">
+        <div class="menu-stage">
         <h1 class="menu-title">TERATRON</h1>
 
         <div class="menu-items">
@@ -48,10 +52,18 @@ export class MainMenu implements Screen {
             <div id="joinError" class="menu-error" style="display: none;"></div>
           </div>
         </div>
+        </div>
       </div>
     `;
 
     this.setupEventListeners();
+    if (!this.background && menuBackgroundWanted()) {
+      try {
+        this.background = new MenuBackground();
+      } catch (error) {
+        console.warn('No game behind the menu:', error);
+      }
+    }
   }
 
   private setupEventListeners(): void {
@@ -156,6 +168,7 @@ export class MainMenu implements Screen {
   }
 
   cleanup(): void {
-    // No cleanup needed for static menu
+    this.background?.destroy();
+    this.background = null;
   }
 }

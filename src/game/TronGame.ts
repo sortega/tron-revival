@@ -11,6 +11,7 @@ import { InputManager, anyPadAction, isTouchDevice, isIOS } from './input/InputM
 import { CONTROL_SCHEMES } from './input/controlSchemes';
 import type { InputBinding } from './input/InputManager';
 import { BlastWatcher, blastStrength } from './haptics';
+import { applyFrameToRenderer } from './frameEvents';
 import { nextLevelIndex } from './levelMode';
 import { getSoundManager, type SoundName } from './SoundManager';
 import { Ticker } from './Ticker';
@@ -1003,43 +1004,14 @@ export class TronGame implements Screen {
     if (!renderer) return;
     this.dirty = true;
 
-    if (state.roundStarted) {
-      renderer.clearTrails();
-    }
-    // Eraser wipes everything drawn so far; segments in the same frame come after it
-    if (state.eraserUsed) {
-      renderer.restoreLevel();
-    }
-    for (const { slotIndex, segments } of state.newTrailSegments) {
-      renderer.addTrailSegments(slotIndex, segments);
-    }
-    if (state.round.phase === 'playing') renderer.addPaths(state.round.players);
-    if (state.borderSegments) {
-      for (const { color, segments } of state.borderSegments) {
-        renderer.addBorderSegments(color, segments);
-      }
-    }
-    if (state.clearedLines) renderer.clearLines(state.clearedLines);
-    if (state.clearedAreas) {
-      for (const { x, y, w, h } of state.clearedAreas) {
-        renderer.clearRect(x, y, w, h);
-      }
-    }
+    applyFrameToRenderer(renderer, state);
     if (state.deaths) {
       for (const d of state.deaths) {
         const name = this.config.players.find(p => p.slotIndex === d.slotIndex)?.nickname ?? d.slotIndex;
         console.info(`[game] ${name} died: ${d.cause}${d.by !== undefined ? ` by slot ${d.by}` : ''} at ${d.x},${d.y}`);
-        renderer.recordDeath(d.slotIndex, d.cause, d.by);
         this.input?.rumble(d.slotIndex, 250, 1, 250);
       }
     }
-    if (state.ridiculousDeathSlots) {
-      for (const slot of state.ridiculousDeathSlots) {
-        renderer.triggerRidiculousDeath(slot);
-      }
-    }
-    renderer.updateColorBlindness(state.colorBlindnessFrames ?? 0);
-    renderer.updateWhiteFlash(state.whiteFlashFrames ?? 0);
 
     // Stop sound loops whenever a round ends or restarts, so that a loop cannot
     // outlive the round that started it

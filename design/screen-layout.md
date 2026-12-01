@@ -117,6 +117,34 @@ closes), and a button rebuilt while a finger is on it loses the tap. Now:
 - The room code field is as wide as its panel (at most 20 rem), 16 px, without
   capitalisation, correction or suggestions, and its keyboard says "go".
 
+### A game behind the main menu
+
+The main menu — and only it: not the local set-up, not the lobby — has a game going on
+behind it, to show what the game is before anybody has pressed anything.
+
+- **What plays**: four `easy` bots, free-for-all, on *Blueprint*, round after round. It is
+  an ordinary local game (`createHostSession`, in the simulation worker where there is
+  one) that nobody steers and that keeps no score anybody sees.
+- **What shows**: the arena only — no side panel, no countdown number, no table between
+  rounds, no "this is you" signs. The same renderer as the game screen in a `backdrop`
+  mode. **No sound**: sounds are played by the game screen, which is not there.
+- **Size**: the 750 × 600 arena is scaled to **cover** the window (centred, cropped on
+  the longer side, pixelated), on every window size and orientation, and follows resizes.
+- **Readability**: the picture is dimmed to 45 % over black, and the menu (title, buttons,
+  the join form) stands on a panel that darkens and **blurs what is behind it**
+  (`backdrop-filter`; where that is not supported the darker panel alone does it).
+- It is purely decoration: it takes no input, clicks go to the menu, and screen readers do
+  not see it (`aria-hidden`).
+- It starts when the menu is shown and is destroyed — session, worker, renderer — when
+  the menu is left; it pauses with the tab like any local game.
+- **Not shown** when the system asks for reduced motion (`prefers-reduced-motion`), or
+  with `?menubg=0` (tests that measure something else).
+
+Validation: `tests/e2e/menu.e2e.mjs` — the canvas covers the window on a desktop and on a
+phone in both orientations, the picture changes over time, the menu's text keeps its
+contrast against what is behind it, a click on LOCAL GAME still works and the background
+is gone on the next screen and back on return.
+
 ## Local set-up
 
 - One column; on a phone on its side two (players at the left; mode, levels and buttons

@@ -57,6 +57,8 @@ export class TronRenderer {
   private players: GamePlayer[];
   // Keyboard hints next to the "this is you" sign of the countdown: not on touch layouts
   private readonly showKeys: boolean;
+  // The arena alone, behind something else: no side panel and no overlays
+  private readonly backdrop: boolean;
   // The gamepad of each player steered here, if any (`pad 2`), for the same sign
   private padLabels: ReadonlyMap<number, string> = new Map();
 
@@ -91,16 +93,24 @@ export class TronRenderer {
   // Resize handler (stored for cleanup)
   private readonly resizeHandler: () => void;
 
-  constructor(container: HTMLElement, players: GamePlayer[], fullscreen: boolean = false) {
+  /**
+   * `backdrop`: the arena alone, as a picture behind something else (the main menu,
+   * design/screen-layout.md): no side panel, no countdown, no table between rounds; the
+   * caller sizes and places the canvas (`element`).
+   */
+  constructor(container: HTMLElement, players: GamePlayer[], fullscreen: boolean = false, backdrop: boolean = false) {
     this.players = players;
     this.showKeys = !fullscreen;
+    this.backdrop = backdrop;
 
     // Create main canvas - scaled to fit viewport while keeping aspect ratio
     this.canvas = document.createElement('canvas');
     this.canvas.style.display = 'block';
     this.canvas.style.imageRendering = 'pixelated';
 
-    if (fullscreen) {
+    if (backdrop) {
+      this.resizeHandler = () => {}; // Sized by the caller
+    } else if (fullscreen) {
       // Mobile: fill container, CSS handles sizing
       this.canvas.style.width = '100%';
       this.canvas.style.height = '100%';
@@ -168,6 +178,11 @@ export class TronRenderer {
     } catch (error) {
       console.error('Failed to load sprite atlas:', error);
     }
+  }
+
+  /** The canvas element, for a caller that places it itself (`backdrop`). */
+  get element(): HTMLCanvasElement {
+    return this.canvas;
   }
 
   /** The main canvas, for debug overlays drawn after `render` (origin = the arena's). */
@@ -285,6 +300,9 @@ export class TronRenderer {
       this.ctx.fillStyle = `rgba(255, 255, 255, ${flash})`;
       this.ctx.fillRect(0, 0, PLAY_WIDTH, PLAY_HEIGHT);
     }
+
+    // Nothing but the arena behind the main menu
+    if (this.backdrop) return;
 
     // Draw status panel
     this.renderStatusPanel(round.players, match.gameMode);

@@ -140,16 +140,23 @@ try {
   check('right shoulder turns right', t[0] === 0 && t[1] > 60 && t[1] < 110, show(t));
 
   // Run the first human into its own trail: its pad (index 2) shakes, the other does not
-  await playing();
-  await page.evaluate(() => { window.__rumbles = []; });
-  await pads({ x: 1 }, idle);
-  let v = await view();
-  for (let i = 0; i < 100 && v.players[0].alive && v.players[1].alive; i++) {
-    await sleep(50);
+  // (the other one, left alone, may crash first and end the round: then try again)
+  let v;
+  let rumbles = [];
+  for (let attempt = 0; attempt < 4; attempt++) {
+    await playing();
+    await page.evaluate(() => { window.__rumbles = []; });
+    await pads({ x: 1 }, idle);
     v = await view();
+    for (let i = 0; i < 100 && v.players[0].alive && v.players[1].alive; i++) {
+      await sleep(50);
+      v = await view();
+    }
+    await pads(idle, idle);
+    await sleep(100);   // The frame with the death reaches the page
+    rumbles = await page.evaluate(() => window.__rumbles);
+    if (!v.players[0].alive) break;
   }
-  await pads(idle, idle);
-  const rumbles = await page.evaluate(() => window.__rumbles);
   check('a death shakes the pad of who died', !v.players[0].alive && rumbles.includes(2) && (v.players[1].alive ? !rumbles.includes(1) : true), `rumbles on pads ${JSON.stringify(rumbles)}`);
 
   // A phone (design/haptics.md): the death of the player with the on-screen controls

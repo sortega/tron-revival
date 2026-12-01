@@ -77,7 +77,23 @@
 
 /* ---------- Main menu ---------- */
 
-.menu-screen { justify-content: center; padding: 2rem 1rem; }
+.menu-screen { justify-content: center; padding: 2rem 1rem; position: relative; z-index: 1; }
+/* A game between bots behind the menu (design/screen-layout.md): the arena covers the
+   window, dimmed; the menu stands on a panel that darkens and blurs what is behind it */
+.menu-background {
+  position: fixed; inset: 0; z-index: 0; overflow: hidden; background: #000;
+  pointer-events: none; opacity: 0; transition: opacity 0.8s;
+}
+.menu-background-on { opacity: 0.45; }
+.menu-stage {
+  display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 30rem;
+  padding: 2rem 1.5rem; border-radius: 12px;
+}
+body:has(.menu-background) .menu-stage {
+  background: rgba(0, 0, 0, 0.6);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  box-shadow: 0 0 40px 20px rgba(0, 0, 0, 0.6);
+}
 .menu-title {
   font-size: clamp(2rem, 11vw, 4rem); letter-spacing: 0.12em; margin-right: -0.12em;
   color: #0ff; text-shadow: 0 0 20px #0ff, 0 0 40px #0ff; margin-bottom: 3rem; max-width: 100%;

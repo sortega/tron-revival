@@ -1,0 +1,113 @@
+// End-to-end check of the game behind the main menu (design/screen-layout.md), in a
+// headless Chrome: it covers the window at every size, it moves, the menu stays readable
+// and usable, and it is there on the main menu only.
+//
+//   npm run test:e2e:menu
+//   E2E_SHOTS=/some/dir npm run test:e2e:menu    (also saves screenshots)
+
+import { chromium } from 'playwright-core';
+import { createServer } from 'vite';
+
+const steps = [];
+let failed = false;
+function check(name, ok, detail = '') {
+  steps.push({ name, ok });
+  console.log(`${ok ? '  ok ' : 'FAIL '} ${name}${detail ? ` — ${detail}` : ''}`);
+  if (!ok) failed = true;
+}
+
+const server = await createServer({ server: { port: 0, strictPort: false, https: false, host: '127.0.0.1' }, logLevel: 'error' });
+await server.listen();
+const baseUrl = `http://127.0.0.1:${server.httpServer.address().port}${server.config.base}`;
+
+const browser = await chromium.launch({ channel: 'chrome', headless: true });
+const errors = [];
+const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+/** Where the background canvas is, how see-through, and a checksum of its arena. */
+const background = (page) => page.evaluate(() => {
+  const root = document.querySelector('.menu-background');
+  const canvas = root?.querySelector('canvas');
+  if (!root || !canvas) return null;
+  const r = canvas.getBoundingClientRect();
+  const data = canvas.getContext('2d').getImageData(0, 0, 750, 600).data;
+  let sum = 0;
+  let lit = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    sum = (sum * 31 + data[i] + 3 * data[i + 1] + 7 * data[i + 2]) | 0;
+    if (data[i] + data[i + 1] + data[i + 2] > 60) lit++;
+  }
+  // The arena is the left 750 of the canvas's 800 pixels
+  const arenaRight = r.left + r.width * 750 / 800;
+  return {
+    covers: r.left <= 0.5 && r.top <= 0.5 && arenaRight >= window.innerWidth - 0.5 && r.bottom >= window.innerHeight - 0.5,
+    centred: Math.abs((r.left + arenaRight) / 2 - window.innerWidth / 2) < 1 && Math.abs((r.top + r.bottom) / 2 - window.innerHeight / 2) < 1,
+    opacity: Number(window.getComputedStyle(root).opacity),
+    clicks: window.getComputedStyle(root).pointerEvents,
+    hidden: root.getAttribute('aria-hidden'),
+    sum, lit,
+  };
+});
+
+try {
+  const sizes = [['desktop', { width: 1280, height: 800 }, false], ['phone upright', { width: 390, height: 844 }, true], ['phone on its side', { width: 844, height: 390 }, true]];
+  for (const [name, viewport, touch] of sizes) {
+    const context = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch });
+    const page = await context.newPage();
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    await page.goto(baseUrl);
+    await page.waitForSelector('.menu-background-on', { timeout: 15000 });
+    await sleep(6500);   // Bots ready up, the countdown, a couple of seconds of driving
+    const a = await background(page);
+    await sleep(700);
+    const b = await background(page);
+    check(`${name}: the arena covers the window, centred`, a.covers && a.centred, JSON.stringify({ covers: a.covers, centred: a.centred }));
+    check(`${name}: a game is going on`, a.lit > 5000 && a.sum !== b.sum, `${a.lit} lit pixels`);
+    check(`${name}: dimmed, out of the way of clicks and of screen readers`, a.opacity > 0.3 && a.opacity < 0.6 && a.clicks === 'none' && a.hidden === 'true', `opacity ${a.opacity}`);
+    const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth &&
+      [...document.querySelectorAll('.menu-title, #localGameBtn, #networkGameBtn')].every(el => {
+        const r = el.getBoundingClientRect();
+        return r.left >= 0 && r.right <= window.innerWidth && r.top >= 0 && r.bottom <= window.innerHeight;
+      }));
+    check(`${name}: the menu still fits`, fits);
+    if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/menu-${name.replace(/ /g, '-')}.png` });
+
+    if (name === 'desktop') {
+      await page.click('#networkGameBtn');
+      check('the submenu opens over it', await page.isVisible('#createRoomBtn'));
+      await page.click('#localGameBtn');
+      await page.waitForSelector('#startBtn');
+      check('gone on the local set-up', (await background(page)) === null);
+      await page.click('#backBtn');
+      await page.waitForSelector('.menu-background-on', { timeout: 15000 });
+      check('back with the main menu', (await background(page)) !== null);
+      const one = await page.evaluate(() => document.querySelectorAll('.menu-background').length);
+      check('only one of it', one === 1, String(one));
+    }
+    await context.close();
+  }
+
+  // Not for those who asked for less motion, nor with ?menubg=0
+  const calm = await (await browser.newContext({ reducedMotion: 'reduce' })).newPage();
+  await calm.goto(baseUrl);
+  await calm.waitForSelector('#localGameBtn');
+  await sleep(500);
+  check('no game behind the menu with reduced motion', (await background(calm)) === null);
+  const off = await browser.newPage();
+  await off.goto(`${baseUrl}?menubg=0`);
+  await off.waitForSelector('#localGameBtn');
+  await sleep(500);
+  check('nor with ?menubg=0', (await background(off)) === null);
+
+  check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+} catch (err) {
+  check('completed without exceptions', false, String(err).split('\n')[0]);
+  if (errors.length) console.log('page errors:', errors.slice(0, 5));
+} finally {
+  await browser.close();
+  await server.close();
+}
+
+console.log(`\n${steps.filter(s => s.ok).length}/${steps.length} checks passed`);
+process.exit(failed ? 1 : 0);
