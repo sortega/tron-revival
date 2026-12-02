@@ -1,6 +1,7 @@
 // Main menu screen
 
-import { getLocale, setLocale, t } from '../i18n';
+import { LOCALE_NAMES, getLocale, setLocale, t } from '../i18n';
+import type { Locale } from '../i18n';
 import type { Screen, ScreenManager } from './ScreenManager';
 import { escapeHtml } from '../util/html';
 import { normalizeRoomCode } from '../network/roomCode';
@@ -38,7 +39,12 @@ export class MainMenu implements Screen {
             <button id="networkGameBtn" class="menu-btn">${t('menu.network')}</button>
           </div>
           ${howToPlayButton('menu-howto')}
-          <button id="langBtn" class="ui-btn ui-btn-sm ui-btn-teal menu-howto menu-lang" type="button" lang="${getLocale() === 'es' ? 'en' : 'es'}">🌐 ${t('lang.other')}</button>
+          <label class="menu-lang">🌐
+            <select id="langSelect" class="ui-select" aria-label="${t('lang.label')}">
+              ${(Object.keys(LOCALE_NAMES) as Locale[]).map(code =>
+                `<option value="${code}" lang="${code}" ${code === getLocale() ? 'selected' : ''}>${LOCALE_NAMES[code]}</option>`).join('')}
+            </select>
+          </label>
 
           <div id="submenu" class="menu-sub ui-panel">
             <button id="createRoomBtn" class="ui-btn ui-btn-green">${t('menu.createRoom')}</button>
@@ -83,8 +89,8 @@ export class MainMenu implements Screen {
     const joinError = document.getElementById('joinError');
 
     // The other language (design/i18n.md)
-    document.getElementById('langBtn')?.addEventListener('click', () => {
-      setLocale(getLocale() === 'es' ? 'en' : 'es', true);
+    document.getElementById('langSelect')?.addEventListener('change', (e) => {
+      setLocale((e.target as HTMLSelectElement).value as Locale, true);
       this.showingSubmenu = false;
       this.showingJoinInput = false;
       this.render();

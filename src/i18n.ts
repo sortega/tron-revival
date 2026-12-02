@@ -9,6 +9,8 @@ import { es } from './locales/es';
 export type { MessageKey } from './locales/en';
 export type Locale = 'en' | 'es';
 export const LOCALES: Record<Locale, Messages> = { en, es };
+/** Each language in its own words, for the language menu. */
+export const LOCALE_NAMES: Record<Locale, string> = { en: 'English', es: 'Español' };
 const STORAGE_KEY = 'teratron-lang';
 
 const asLocale = (value: unknown): Locale | null => (value === 'en' || value === 'es' ? value : null);

@@ -101,20 +101,21 @@ try {
     check(`${name}: ${touch ? '✕' : 'Escape'} closes it`, (await page.locator('.howto-overlay').count()) === 0);
 
     // --- Languages (design/i18n.md): the menu and the card in Spanish, within the screen ---
-    await (touch ? page.tap('#langBtn') : page.click('#langBtn'));
+    await page.selectOption('#langSelect', 'es');
     await page.waitForFunction(() => document.documentElement.lang === 'es');
     const spanish = await page.evaluate(() => ({
       local: document.getElementById('localGameBtn').textContent.trim(),
-      other: document.getElementById('langBtn').textContent.trim(),
+      options: [...document.getElementById('langSelect').options].map(o => o.textContent.trim()).join(),
+      chosen: document.getElementById('langSelect').value,
       stored: localStorage.getItem('teratron-lang'),
       fits: document.documentElement.scrollWidth <= window.innerWidth &&
-        [...document.querySelectorAll('.menu-title, #localGameBtn, #networkGameBtn, #langBtn')].every(el => {
+        [...document.querySelectorAll('.menu-title, #localGameBtn, #networkGameBtn, #langSelect')].every(el => {
           const r = el.getBoundingClientRect();
           return r.left >= 0 && r.right <= window.innerWidth && r.top >= 0 && r.bottom <= window.innerHeight;
         }),
     }));
-    check(`${name}: the language button turns the menu to Spanish, and it still fits`,
-      spanish.local === 'JUGAR EN LOCAL' && spanish.other.endsWith('ENGLISH') && spanish.stored === 'es' && spanish.fits, JSON.stringify(spanish));
+    check(`${name}: the language menu turns the main menu to Spanish, and it still fits`,
+      spanish.local === 'JUGAR EN LOCAL' && spanish.options === 'English,Español' && spanish.chosen === 'es' && spanish.stored === 'es' && spanish.fits, JSON.stringify(spanish));
     await (touch ? page.tap('.howto-open') : page.click('.howto-open'));
     await page.waitForSelector('.howto-panel');
     const carta = await page.evaluate(() => {
@@ -129,7 +130,7 @@ try {
     await page.reload();
     await page.waitForSelector('#localGameBtn');
     check(`${name}: the choice survives a reload`, (await page.textContent('#localGameBtn')).trim() === 'JUGAR EN LOCAL');
-    await (touch ? page.tap('#langBtn') : page.click('#langBtn'));
+    await page.selectOption('#langSelect', 'en');
     check(`${name}: and back to English`, (await page.textContent('#localGameBtn')).trim() === 'LOCAL GAME' &&
       await page.evaluate(() => document.documentElement.lang === 'en' && localStorage.getItem('teratron-lang') === 'en'));
 

@@ -4,7 +4,7 @@
 
 export const en = {
   // --- General ---
-  'lang.other': 'ESPAÑOL',          // The button that switches to the other language
+  'lang.label': 'Language',         // Of the language menu (the languages name themselves)
   'common.cancel': 'CANCEL',
   'common.back': 'BACK',
   'common.you': 'You',

@@ -7,7 +7,7 @@ import type { Messages } from './en';
 
 export const es: Messages = {
   // --- General ---
-  'lang.other': 'ENGLISH',          // El botón que cambia al otro idioma
+  'lang.label': 'Idioma',           // Del menú de idiomas (cada idioma se nombra a sí mismo)
   'common.cancel': 'CANCELAR',
   'common.back': 'PUERTA',
   'common.you': 'Tú',
