@@ -1,6 +1,6 @@
 // Main menu screen
 
-import { LOCALE_NAMES, getLocale, setLocale, t } from '../i18n';
+import { LOCALE_FLAGS, LOCALE_NAMES, getLocale, setLocale, t } from '../i18n';
 import type { Locale } from '../i18n';
 import type { Screen, ScreenManager } from './ScreenManager';
 import { escapeHtml } from '../util/html';
@@ -39,10 +39,10 @@ export class MainMenu implements Screen {
             <button id="networkGameBtn" class="menu-btn">${t('menu.network')}</button>
           </div>
           ${howToPlayButton('menu-howto')}
-          <label class="menu-lang">🌐
+          <label class="menu-lang">
             <select id="langSelect" class="ui-select" aria-label="${t('lang.label')}">
               ${(Object.keys(LOCALE_NAMES) as Locale[]).map(code =>
-                `<option value="${code}" lang="${code}" ${code === getLocale() ? 'selected' : ''}>${LOCALE_NAMES[code]}</option>`).join('')}
+                `<option value="${code}" lang="${code}" ${code === getLocale() ? 'selected' : ''}>${LOCALE_FLAGS[code]} ${LOCALE_NAMES[code]}</option>`).join('')}
             </select>
           </label>
 

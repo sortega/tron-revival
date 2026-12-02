@@ -115,7 +115,7 @@ try {
         }),
     }));
     check(`${name}: the language menu turns the main menu to Spanish, and it still fits`,
-      spanish.local === 'JUGAR EN LOCAL' && spanish.options === 'English,Español' && spanish.chosen === 'es' && spanish.stored === 'es' && spanish.fits, JSON.stringify(spanish));
+      spanish.local === 'JUGAR EN LOCAL' && spanish.options === '🇺🇸 English,🇪🇸 Español' && spanish.chosen === 'es' && spanish.stored === 'es' && spanish.fits, JSON.stringify(spanish));
     await (touch ? page.tap('.howto-open') : page.click('.howto-open'));
     await page.waitForSelector('.howto-panel');
     const carta = await page.evaluate(() => {

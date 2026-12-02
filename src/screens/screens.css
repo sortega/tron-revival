@@ -104,7 +104,7 @@
 .howto-portal { margin-bottom: 0.5rem; align-items: center; }
 .howto-open { white-space: nowrap; }
 .menu-howto { margin-top: 0.5rem; background: rgba(0, 34, 17, 0.8); }
-.menu-lang { display: flex; align-items: center; justify-content: center; gap: 0.4rem; margin-top: 0.5rem; }
+.menu-lang { display: flex; justify-content: center; margin-top: 0.5rem; }
 .menu-lang select { font-family: monospace; font-size: 0.85rem; min-height: 36px; background-color: rgba(0, 0, 0, 0.8); }
 
 /* ---------- Main menu ---------- */
