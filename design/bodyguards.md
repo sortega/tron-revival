@@ -69,13 +69,11 @@ ticks, over 24 directions and orbit positions:
 
 | Blasts in a row | 1 satellite |
 |-----------------|-------------|
-| 6 | owner dies 13/24 |
+| 6 | owner dies 21/24 |
 
-(Since tracers kill only where they land, design/projectiles.md, while a satellite still
-stops anything that passes within 5 px of it: satellites protect more than they did. With
-swept tracers six blasts killed the owner of a lone satellite 24 times out of 24. The
-figures for one blast and for two and three satellites were not measured again; the tests
-only bound them.)
+(With swept tracers, design/projectiles.md. While tracers killed only where they landed
+it was 13/24. The figures for one blast and for two and three satellites were not
+measured again; the tests only bound them: one blast is stopped more often than not.)
 
 A single Glock bullet (bounced back) or a rifle burst is stopped in every set-up of the
 tests.

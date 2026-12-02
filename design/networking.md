@@ -485,11 +485,9 @@ frame on the host where it was 18 (40 with four Uzis), 4 µs to decode.
   change above a firing Uzi costs about 4 KB/s in projectiles (17 with four), and that is
   all a seed could save, for the few seconds an Uzi lasts. The price: guests would have to
   compute where tracers are, which today only the host knows, and it is not only the
-  spread: under the swept tracers on trial ([projectiles.md](./projectiles.md)) a tracer
-  stops at the first thing on its path, which a guest could only know by simulating
-  collisions. A guest that drew them where they would have landed would show shots going
-  through walls. If the experiment is dropped (tracers act where they land) the idea
-  becomes exact and cheap, and is worth another look.
+  spread: a tracer stops at the first thing on its path ([projectiles.md](./projectiles.md)),
+  which a guest could only know by simulating collisions. A guest that drew them where
+  they would have landed would show shots going through walls.
 - **Spawn and removal events instead of positions every tick** (rifle tracers, pellets,
   bombs fly straight; explosions are a fixed animation). Would take most of what
   projectiles and explosions still cost (about 9 of 21 KB/s in the rifle scene), at the

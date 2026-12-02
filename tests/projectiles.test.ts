@@ -203,7 +203,7 @@ describe('bullets against tracers', () => {
   });
 });
 
-describe('tracers act where they land', () => {
+describe('tracers stop at the first thing on their path', () => {
   /** A vertical 1 px wall at `x`; returns how many of its pixels are left after a rifle burst at it. */
   function wallAfterBurst(x: number): { left: number; beyond: boolean } {
     const grid = new PixelGrid();
@@ -233,9 +233,9 @@ describe('tracers act where they land', () => {
     }
   });
 
-  it('Uzi fire goes over a thin wall and eats what lies in its cone', () => {
+  it('Uzi fire eats the wall in front of it before what lies behind', () => {
     const grid = new PixelGrid();
-    for (let y = 200; y <= 400; y++) grid.set(205, y, '#888');      // 5 px ahead: jumped over
+    for (let y = 200; y <= 400; y++) grid.set(205, y, '#888');      // 5 px ahead: not jumped over
     for (let x = 215; x <= 245; x++) for (let y = 285; y <= 315; y++) grid.set(x, y, '#444');
     const g = arena(1, grid);
     place(g, 0, 200, 300, 0);
@@ -254,12 +254,14 @@ describe('tracers act where they land', () => {
       g.serialize();
     }
     const eaten = before - count();
-    // 20 tracers a tick, a 3x3 hole each where it ends: some hundreds of pixels in 4 ticks
-    expect(eaten).toBeGreaterThan(150);
-    expect(eaten).toBeLessThan(before);
+    // 20 tracers a tick, each stopped by the first surface: the wall goes first, and only
+    // what passes through the holes reaches the block (it took hundreds of pixels of it
+    // when tracers jumped over the wall)
     let wall = 0;
     for (let y = 200; y <= 400; y++) if (g.pixels.has(205, y)) wall++;
-    expect(wall).toBeGreaterThan(190);
+    expect(wall).toBeLessThan(198);   // Holes in the wall
+    expect(eaten).toBeGreaterThan(0);
+    expect(eaten).toBeLessThan(150);
   });
 });
 

@@ -195,9 +195,6 @@ export class TronGameState {
   private readonly TRACER_LIFESPAN = 120;       // Frames before tracer expires
   private readonly TRACER_KILL_REACH = 1;       // Kills within 1 px on both axes: the 3x3 box of the original
   private readonly TRACER_CLEAR_RADIUS = 1;     // 3x3 area on death
-  // EXPERIMENT: true = a tracer stops at the first thing on its path; false = it acts only
-  // where it lands, as in the original (design/projectiles.md)
-  private readonly TRACER_SWEEPS = true;
 
   // Uzi weapon constants
   private readonly UZI_TRACERS_PER_FRAME = 20;  // Spray 20 bullets per frame
@@ -1190,11 +1187,10 @@ export class TronGameState {
   }
 
   /**
-   * One tick of a tracer (design/projectiles.md). As in the original it is a point that
-   * jumps `speed` pixels a tick and acts where it lands: it kills the heads in the 3x3
-   * pixels around that point and is spent if the pixel is solid; a spent tracer stays lit
-   * for a tick and then goes, taking the 3x3 pixels around it. Trails it jumps over are
-   * left alone. Satellites, flying bombs and items are met on the way, anywhere on the path.
+   * One tick of a tracer (design/projectiles.md). It advances `speed` pixels and stops at
+   * the first thing on that stretch: a satellite, a flying bomb, an item, a solid pixel
+   * or a head (which it kills). A spent tracer stays lit for a tick and then goes, taking
+   * the 3x3 pixels around it. Unlike the original's, it jumps over nothing.
    */
   private tickTracer(proj: Projectile, toRemove: Set<number>, anyBomb: boolean): void {
     if ((proj.remainingFrames ?? 1) <= 0) {
@@ -1258,26 +1254,12 @@ export class TronGameState {
       return;
     }
 
-    if (this.TRACER_SWEEPS) {
-      this.sweepTracer(proj, prevX, prevY, unwrappedX, unwrappedY, skipOwner);
-      return;
-    }
-
-    // Where it lands
-    proj.remainingFrames = (proj.remainingFrames ?? 1) - 1;
-    if (this.pixels.has(newX, newY)) proj.remainingFrames = 0;
-    if (this.phase === 'waiting_ready') return;
-    for (const player of this.players) {
-      if (!player.alive || (skipOwner && player.slotIndex === proj.ownerSlot)) continue;
-      if (Math.abs(this.wrapDelta(player.getScreenX() - newX, PLAY_WIDTH)) > this.TRACER_KILL_REACH) continue;
-      if (Math.abs(this.wrapDelta(player.getScreenY() - newY, PLAY_HEIGHT)) > this.TRACER_KILL_REACH) continue;
-      this.killPlayerWithSound(player, player.slotIndex === proj.ownerSlot, 'tracer', proj.ownerSlot);
-      proj.remainingFrames = 0;
-    }
+    this.sweepTracer(proj, prevX, prevY, unwrappedX, unwrappedY, skipOwner);
   }
 
   /**
-   * EXPERIMENT (design/projectiles.md, "Swept tracers"): the tracer does not jump. It stops
+   * The tracer does not jump (design/projectiles.md, "Tracers stop at the first thing on
+   * their path"). It stops
    * at the first solid pixel or head on its path, kills that head, and is spent there, so
    * that its 3x3 hole opens in the first trail it meets.
    */

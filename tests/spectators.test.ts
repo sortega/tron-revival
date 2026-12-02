@@ -73,12 +73,18 @@ describe('reduced stream for watchers', () => {
     let hostSounds = 0;
     host.onFrame = (f) => { hostFrames++; hostSounds += f.soundEvents.length; };
 
-    net.runUntil(45_000);
+    // 45 s, and on until a second round has started (a round between bots can outlast that)
+    let elapsed = 45_000;
+    net.runUntil(elapsed);
+    while (host.game.currentRound < 2 && elapsed < 240_000) {
+      elapsed += 5_000;
+      net.runUntil(elapsed);
+    }
     const hostGrid = new PixelGrid();
     hostGrid.copyFrom(host.game.pixels);
     const total = { frames: hostFrames, sounds: hostSounds };
     host.step = () => {};
-    net.runUntil(46_000);
+    net.runUntil(elapsed + 1_000);
 
     // Whatever was still in the batch when the host stopped is the only thing missing
     expect(total.frames - mirror.frames).toBeLessThan(SPECTATOR_SEND_EVERY);
@@ -92,7 +98,7 @@ describe('reduced stream for watchers', () => {
       expect(differences(mirror.grid, hostGrid)).toBeLessThan(40);
     }
 
-    const perSecond = { players: net.bytes.players / 45, watchers: net.bytes.watchers / 45 };
+    const perSecond = { players: net.bytes.players / (elapsed / 1000), watchers: net.bytes.watchers / (elapsed / 1000) };
     if (process.env.OUT) {
       writeFileSync(process.env.OUT, JSON.stringify({
         ...perSecond, ratio: perSecond.watchers / perSecond.players,

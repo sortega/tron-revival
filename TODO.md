@@ -42,10 +42,6 @@ a real device
 ## Gameplay
 
 - [x] Items can spawn hidden under a closed door (faithful, but maybe not fun). It's fine. It's also a bonus for the shield item.
-- [ ] **Swept tracers** (`TRACER_SWEEPS`, `design/projectiles.md`): an experiment, switched
-      on. Keep or drop; meanwhile three tests fail ("Uzi fire goes over a thin wall",
-      "sustained fire gets past a lone satellite", "a watcher rebuilds exactly the host
-      arena")
 - [ ] **Satellites crossing the screen** kill whatever is on their way and turn round
       mid-arena (`design/bodyguards.md`, "the orbiting bug, on purpose"): keep, make the
       crossing harmless, or take the short way through the edge
@@ -79,8 +75,6 @@ Design: `design/local-and-ai.md`, `design/bots-territory.md`, `design/bots-human
       and it fails more often than it works (68 items destroyed, 111 taken all the same).
       Keep it, make it choosier (only weapons and shields? only when the enemy is weak
       without it?) or drop it. The Uzi and the H-bomb are not used for it
-- [ ] Lines of fire are judged as if tracers still swept their path (they act only where
-      they land now)
 - [ ] Endgame: a real space-filling planner (finish a side chamber before sealing it;
       handle wedges between non-parallel passes) instead of the wall-hugging bonus
 - [ ] Mid-game: tell which side of a cut is bigger beyond 400 cells without paying for

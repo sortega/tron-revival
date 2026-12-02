@@ -15,8 +15,8 @@ bombs** are tested along the whole path they travel, in this order:
    immune for the first 10 ticks so a shot does not hit its own shooter on the way out.
 4. **Items**, then **other projectiles**.
 
-**Tracers** work as in the original, where a tracer was a lit pixel that jumped: see
-"Tracers act where they land" below.
+**Tracers** do not work as in the original, where a tracer was a lit pixel that jumped: see
+"Tracers stop at the first thing on their path" below.
 
 The arena wraps around, and so does every one of these tests: the path is always the short
 segment actually travelled. On the tick a projectile crosses an edge, the segment continues
@@ -28,69 +28,47 @@ that row or column — typically its own shooter.)
 | Projectile | Speed (px/tick) | Hits a player within | Effect on the player |
 |------------|-----------------|----------------------|----------------------|
 | Bullet (Glock) | 5 × speed factor | 6 px of the path | Explosion: kills everyone within 6 px, shield or not |
-| Tracer (Rifle, Uzi, Shotgun, level guns) | 5–50 | 1 px on both axes of **where it lands** (the 3 × 3 pixels around the head) | Kills that player, shield or not |
+| Tracer (Rifle, Uzi, Shotgun, level guns) | 5–50 | 1 px on both axes of **its path** (the 3 × 3 pixels around the head) | Kills that player, shield or not |
 | H-bomb | 2 | its body, see below | Blast: kills everyone within 50 px |
 
-## Tracers act where they land
+## Tracers stop at the first thing on their path
 
 In the original (`PROCESS Traya`) a tracer is a point that jumps `speed` pixels per frame
-and lights the pixel it lands on. The rewrite swept the whole path until Nov 2026, which
-made every gun far deadlier than the original and let the first trail in the way absorb
-all the fire. Now, each tick, a tracer:
+and acts only on the pixel it lands on, so it flies over thin trails. The rewrite does
+**not** follow it there: a tracer checks its whole path. (History: swept until Nov 2026;
+landing points like the original for some weeks; swept again as an experiment from
+16 November, because a rifle burst kept jumping over the trail right in front of the
+shooter, who then crashed into a trail "that should have been destroyed"; **kept** on
+2 December 2026 by the owner.)
 
-1. jumps `speed` pixels (portals teleport it);
-2. **on the way**, anywhere on the path: is stopped by a satellite, sets off a flying
-   bomb, damages an item (these three tests are still swept, see below);
-3. **where it lands**: kills every head within the 3 × 3 pixels around that pixel (not its
-   owner in the first 10 ticks), and is *spent* if the pixel is solid, if it killed, or
-   if its lifetime is over;
+Each tick, a tracer:
+
+1. advances `speed` pixels (portals teleport it);
+2. anywhere on that stretch: is stopped by a satellite, sets off a flying bomb, damages an
+   item;
+3. stops at the **first** solid pixel or head on it — a head counts within the 3 × 3
+   pixels around the path (not its owner's in the first 10 ticks) — kills that head, and
+   is *spent* there; it is also spent when its lifetime is over;
 4. a spent tracer stays lit where it is for one more tick and then goes, **erasing the
    3 × 3 pixels around it**.
 
 What follows from it:
 
-- **Trails a tracer jumps over are untouched.** Guns fire through thin walls: a 1 px trail
-  stops about 5 % of shotgun pellets and 3 % of Uzi tracers.
-- **The Uzi eats trails**: 20 tracers a tick, each ending 10–50 px away in a ±30° cone and
-  taking a 3 × 3 hole with it, whatever lies in between.
-- **A rifle burst opens a 3 px hole** in a thin wall wherever it stands: fired while
-  driving straight, its five tracers land on five different pixels of the line, so exactly
-  one of them lands on the wall and the other four fly on.
-- **Much less lethal per tracer.** A model of a stationary head (not the simulation):
+- **Nothing is jumped over.** The first trail or wall in the way takes the fire, and gets
+  the hole.
+- **A rifle burst always opens the first wall it meets**: its five tracers hit the same
+  spot, so one burst makes one 3 px hole per wall, and the next burst goes through it to
+  the next wall.
+- **The Uzi eats the nearest surface**, not what is behind it: with a thin wall 5 px ahead
+  it took 73 px of a block behind the wall in four ticks, through the holes it had made,
+  where landing-point tracers took more than 150.
+- **Guns are deadlier per tracer** than in the original. A model of a stationary head (not
+  the simulation), from when both were compared:
 
-  | | Landing points | Swept (until Nov 2026) |
+  | | Swept (now) | Landing points (the original) |
   |---|---|---|
-  | Shotgun blast kills at 60 / 100 / 200 px | 77 / 55 / 18 % | 100 / 100 / 74 % |
-  | Uzi, one tick, head at 15 / 25 / 45 px | 25 / 16 / 9 % | 99 / 81 / 19 % |
-
-- In the original the lit pixel was also solid for a frame. That is not modelled: the
-  3 × 3 test where it lands covers it.
-
-Kept swept on purpose, so that the match-ups below hold and satellites protect: bullets
-against tracers (path against path), satellites against tracers (anything passing within
-5 px), tracers against flying bombs and items.
-
-### Swept tracers (experiment, 16 November 2026, not committed)
-
-Playing with landing-point tracers, the rifle frustrates: a burst often jumps over the
-trail right in front of the shooter, who then crashes into a trail "that should have been
-destroyed". Under test, switched by `TRACER_SWEEPS` in `TronGameState`:
-
-- A tracer checks its whole path each tick. It stops at the **first** solid pixel or head
-  on it, kills that head, and is spent there: it stays lit a tick and then takes the 3x3
-  pixels around that point. Nothing is jumped over.
-- Everything else is as above (satellites, bombs and items on the path; Uzi range).
-
-Consequences seen in the tests: a rifle burst now always opens the first wall it meets (the
-five tracers of a burst hit the same spot, so one burst opens one 3 px hole per wall and
-the next burst goes through it to the next wall); the Uzi no longer reaches over a thin
-wall, it eats the nearest surface instead (73 px in four ticks where it ate more than 150
-behind the wall); shotgun fire gets past a lone satellite a little more often (21 of the
-sample against the limit of 18). The rate of kills on players crossing a rifle's line
-stays within the 20–45 % of the test.
-
-If kept: adjust the two tests that fail ("Uzi fire goes over a thin wall", "sustained fire
-gets past a lone satellite"), rename the section above and let the bots know.
+  | Shotgun blast kills at 60 / 100 / 200 px | 100 / 100 / 74 % | 77 / 55 / 18 % |
+  | Uzi, one tick, head at 15 / 25 / 45 px | 99 / 81 / 19 % | 25 / 16 / 9 % |
 
 ## Weapon match-ups
 
@@ -100,9 +78,9 @@ taken from `PROCESS Weapon` / `Traya` / `Disparo`:
 | Weapon | Shots | Speed (px/tick) | Reach | Hits a player within |
 |--------|-------|-----------------|-------|----------------------|
 | Glock | 1 bullet per press, 20 | 5 | until it hits something | 6 px (explosion) |
-| Rifle (AK-47) | bursts of 5 tracers, dead straight, 200 (11 s) | 5 | 600 px | 3 × 3 px where it lands |
-| Shotgun | 30 pellets per press, ±5°, 20 blasts | 10–30 | 100–300 px | 3 × 3 px where it lands |
-| Uzi | 20 tracers per tick while held, ±30°, 10 s | 10–50 for 1 tick | 10–50 px | 3 × 3 px where it lands |
+| Rifle (AK-47) | bursts of 5 tracers, dead straight, 200 (11 s) | 5 | 600 px | 3 × 3 px of its path |
+| Shotgun | 30 pellets per press, ±5°, 20 blasts | 10–30 | 100–300 px | 3 × 3 px of its path |
+| Uzi | 20 tracers per tick while held, ±30°, 10 s | 10–50 for 1 tick | 10–50 px | 3 × 3 px of its path |
 
 - **Uzi beats Glock**: its cloud of tracers sets off incoming bullets (below). It loses to
   the shotgun and the rifle, which kill from far outside its 50 px.
@@ -114,8 +92,10 @@ taken from `PROCESS Weapon` / `Traya` / `Disparo`:
 
 Held down, the rifle fires a burst of 5 tracers on consecutive ticks, **every 20 ticks**,
 for about 11 s (200 rounds), as in the original. Each tracer does 5 px per tick and kills
-only where it lands, so the line is dangerous but far from a wall. Players crossing an
-established line of fire, in the simulation:
+whatever head is within a pixel of its path. Players crossing an established line of fire
+— **measured when tracers killed only where they landed**; with swept tracers the
+right-angle figure stays within the 20–45 % that `tests/projectiles.test.ts` bounds, the
+others were not measured again:
 
 | Crossing | Killed |
 |----------|--------|
@@ -126,7 +106,7 @@ established line of fire, in the simulation:
 Other cadences were measured and not taken (right angle / 20° / Turbo / how long 200
 rounds last): every 15 ticks 41 / 78 / 25 %, 8.6 s; every 15 ticks with a shot every other
 tick 66 / 84 / 24 %, 8.6 s; every 12 ticks with a shot every other tick 86 / 96 / 32 %,
-6.9 s. Until Nov 2026 the rifle swept its path and fired every 15 ticks: 83 %.
+6.9 s. Swept and firing every 15 ticks (until Nov 2026): 83 %.
 
 ## Bullets against tracers
 
