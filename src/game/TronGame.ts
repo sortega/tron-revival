@@ -23,6 +23,7 @@ import type { PerfSummary } from './perf';
 import { TerritoryOverlay } from './ai/TerritoryOverlay';
 import type { TronGameState } from './TronGameState';
 import { qrSvg } from '../util/qr';
+import { FULLSCREEN_EVENTS, fullscreenElement, fullscreenSupported, keepScreenAwake, toggleFullscreen } from '../util/screen';
 
 export class TronGame implements Screen {
   private container: HTMLElement;
@@ -41,6 +42,11 @@ export class TronGame implements Screen {
   private lastFpsUpdate: number = 0;
   private showFps: boolean = localStorage.getItem('showFps') === 'true';
   private fpsKeyHandler: ((e: KeyboardEvent) => void) | null = null;
+  private stopAwake: (() => void) | null = null;
+  private showFullscreen = (): void => {
+    const button = document.getElementById('fullscreenBtn');
+    if (button) button.textContent = fullscreenElement() ? '⛶ EXIT FULL SCREEN' : '⛶ FULL SCREEN';
+  };
 
   // `?perf=1`: on-screen readout of the phase timers, for devices without a console
   private perfHud: HTMLElement | null = null;
@@ -212,44 +218,28 @@ export class TronGame implements Screen {
       }
     });
 
-    // Fullscreen button (mobile only)
+    // Full screen (design/full-screen.md): the whole page on a phone, the picture alone
+    // on a desktop
     document.getElementById('fullscreenBtn')?.addEventListener('click', () => {
+      if (!isTouchDevice()) {
+        const picture = document.getElementById('gameCanvas');
+        if (picture) toggleFullscreen(picture);
+        return;
+      }
       // On iOS, show instructions popup instead
       if (isIOS()) {
         const popup = document.getElementById('iosPopup');
         if (popup) popup.style.display = 'flex';
         return;
       }
-
-      const elem = document.documentElement;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const doc = document as any;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const el = elem as any;
-
-      // Check if already in fullscreen
-      const isFullscreen = doc.fullscreenElement || doc.webkitFullscreenElement || doc.mozFullScreenElement;
-
-      if (isFullscreen) {
-        // Exit fullscreen
-        if (doc.exitFullscreen) {
-          doc.exitFullscreen();
-        } else if (doc.webkitExitFullscreen) {
-          doc.webkitExitFullscreen();
-        } else if (doc.mozCancelFullScreen) {
-          doc.mozCancelFullScreen();
-        }
-      } else {
-        // Enter fullscreen
-        if (el.requestFullscreen) {
-          el.requestFullscreen();
-        } else if (el.webkitRequestFullscreen) {
-          el.webkitRequestFullscreen();
-        } else if (el.mozRequestFullScreen) {
-          el.mozRequestFullScreen();
-        }
-      }
+      toggleFullscreen(document.documentElement);
     });
+    if (!isTouchDevice()) {
+      for (const type of FULLSCREEN_EVENTS) document.addEventListener(type, this.showFullscreen);
+    }
+
+    // The screen stays on while the game is shown
+    this.stopAwake = keepScreenAwake();
 
     // iOS popup close button
     document.getElementById('iosPopupClose')?.addEventListener('click', () => {
@@ -489,6 +479,14 @@ export class TronGame implements Screen {
               color: #0ff;
               border: 1px solid #0ff;
             ">${soundManager.isMuted() ? '🔇 MUTED' : '🔊 SOUND'}</button>
+            ${fullscreenSupported() ? `<button id="fullscreenBtn" title="The game alone on the whole screen (Escape to leave)" style="
+              padding: 0.5rem 1rem;
+              font-family: monospace;
+              cursor: pointer;
+              background: #002;
+              color: #0ff;
+              border: 1px solid #0ff;
+            ">⛶ FULL SCREEN</button>` : ''}
             ${this.options.onBackToLobby ? `<button id="lobbyBtn" title="Send everyone back to the lobby" style="
               padding: 0.5rem 1rem;
               font-family: monospace;
@@ -511,6 +509,8 @@ export class TronGame implements Screen {
         <div id="gameCanvas" style="
           display: flex;
           justify-content: center;
+          align-items: center;
+          background: #000;
         "></div>
 
         <div id="seatBar" style="display: none; margin-top: 0.75rem; font-family: monospace; text-align: center;"></div>
@@ -1100,6 +1100,10 @@ export class TronGame implements Screen {
 
   cleanup(): void {
     getSoundManager().stopAllLoops();
+    this.stopAwake?.();
+    this.stopAwake = null;
+    for (const type of FULLSCREEN_EVENTS) document.removeEventListener(type, this.showFullscreen);
+    if (fullscreenElement() && !isTouchDevice()) toggleFullscreen(document.documentElement);
 
     if (this.perfHudTimer !== null) clearInterval(this.perfHudTimer);
     this.perfHudTimer = null;

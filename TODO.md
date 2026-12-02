@@ -58,6 +58,9 @@ a real device
 - [ ] **Haptics on real devices** (`design/haptics.md`; the bomb shake is only unit-tested):
       a bomb going off near a real pad and near an Android phone — reach (200 px),
       strength and length
+- [ ] **Full screen and the screen staying on** (`design/full-screen.md`; checked in headless
+      Chrome with a stand-in wake lock): that a pad-only game and a spectator outlast the
+      screensaver delay on a desktop, and a phone its auto-lock; full screen on Safari.
 - [ ] Gamepads in the menus: start a local game, pick levels and ready up in the lobby
       without touching the keyboard
 

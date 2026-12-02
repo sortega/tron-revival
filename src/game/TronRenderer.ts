@@ -1,5 +1,6 @@
 // TronRenderer - Canvas rendering for the Tron game
 
+import { FULLSCREEN_EVENTS, fullscreenElement } from '../util/screen';
 import { decodePng } from './png';
 import type { GameMode, SlotIndex } from '../types/lobby';
 import { FFA_COLORS, TEAM_COLORS, getSlotColor, getSlotColorName } from '../types/lobby';
@@ -118,28 +119,20 @@ export class TronRenderer {
       this.canvas.style.border = 'none';
       this.resizeHandler = () => {}; // No resize needed
     } else {
-      // Desktop: scale with constraints
-      this.canvas.style.border = '2px solid #333';
-      const maxWidth = Math.min(window.innerWidth * 0.9, 1600);
-      const maxHeight = Math.min(window.innerHeight * 0.85, 1200);
-      const scaleX = maxWidth / CANVAS_WIDTH;
-      const scaleY = maxHeight / CANVAS_HEIGHT;
-      const scale = Math.min(scaleX, scaleY);
-
-      this.canvas.style.width = `${CANVAS_WIDTH * scale}px`;
-      this.canvas.style.height = `${CANVAS_HEIGHT * scale}px`;
-
-      // Handle window resize
+      // Desktop: scale with constraints; the whole screen when the container is in full
+      // screen (design/full-screen.md)
       this.resizeHandler = () => {
-        const maxW = Math.min(window.innerWidth * 0.9, 1600);
-        const maxH = Math.min(window.innerHeight * 0.85, 1200);
-        const sX = maxW / CANVAS_WIDTH;
-        const sY = maxH / CANVAS_HEIGHT;
-        const s = Math.min(sX, sY);
+        const full = fullscreenElement() === container;
+        const maxW = full ? window.innerWidth : Math.min(window.innerWidth * 0.9, 1600);
+        const maxH = full ? window.innerHeight : Math.min(window.innerHeight * 0.85, 1200);
+        const s = Math.min(maxW / CANVAS_WIDTH, maxH / CANVAS_HEIGHT);
+        this.canvas.style.border = full ? 'none' : '2px solid #333';
         this.canvas.style.width = `${CANVAS_WIDTH * s}px`;
         this.canvas.style.height = `${CANVAS_HEIGHT * s}px`;
       };
+      this.resizeHandler();
       window.addEventListener('resize', this.resizeHandler);
+      for (const type of FULLSCREEN_EVENTS) document.addEventListener(type, this.resizeHandler);
     }
 
     this.ctx = this.canvas.getContext('2d')!;
@@ -1192,6 +1185,7 @@ export class TronRenderer {
   // Clean up
   destroy(): void {
     window.removeEventListener('resize', this.resizeHandler);
+    for (const type of FULLSCREEN_EVENTS) document.removeEventListener(type, this.resizeHandler);
     this.canvas.remove();
   }
 }
