@@ -1,5 +1,6 @@
 // Lobby types for Teratron
 
+import { t } from '../i18n';
 import type { BotDifficulty } from './game';
 
 export type SlotIndex = 0 | 1 | 2 | 3;
@@ -14,12 +15,7 @@ export const FFA_COLORS: Record<SlotIndex, string> = {
   3: '#ffff44', // Yellow
 };
 
-export const FFA_COLOR_NAMES: Record<SlotIndex, string> = {
-  0: 'Red',
-  1: 'Green',
-  2: 'Blue',
-  3: 'Yellow',
-};
+const FFA_COLOR_KEYS = ['color.red', 'color.green', 'color.blue', 'color.yellow'] as const;
 
 // Team colors (full #rrggbb format)
 export const TEAM_COLORS = {
@@ -37,9 +33,9 @@ export function getSlotColor(mode: GameMode, slotIndex: SlotIndex): string {
 
 export function getSlotColorName(mode: GameMode, slotIndex: SlotIndex): string {
   if (mode === 'ffa') {
-    return FFA_COLOR_NAMES[slotIndex];
+    return t(FFA_COLOR_KEYS[slotIndex]);
   }
-  return slotIndex % 2 === 0 ? 'Purple' : 'Brown';
+  return t(slotIndex % 2 === 0 ? 'color.purple' : 'color.brown');
 }
 
 export interface PlayerSlot {

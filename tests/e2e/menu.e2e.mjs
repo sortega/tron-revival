@@ -100,6 +100,39 @@ try {
     if (touch) await page.tap('#howtoClose'); else await page.keyboard.press('Escape');
     check(`${name}: ${touch ? '✕' : 'Escape'} closes it`, (await page.locator('.howto-overlay').count()) === 0);
 
+    // --- Languages (design/i18n.md): the menu and the card in Spanish, within the screen ---
+    await (touch ? page.tap('#langBtn') : page.click('#langBtn'));
+    await page.waitForFunction(() => document.documentElement.lang === 'es');
+    const spanish = await page.evaluate(() => ({
+      local: document.getElementById('localGameBtn').textContent.trim(),
+      other: document.getElementById('langBtn').textContent.trim(),
+      stored: localStorage.getItem('teratron-lang'),
+      fits: document.documentElement.scrollWidth <= window.innerWidth &&
+        [...document.querySelectorAll('.menu-title, #localGameBtn, #networkGameBtn, #langBtn')].every(el => {
+          const r = el.getBoundingClientRect();
+          return r.left >= 0 && r.right <= window.innerWidth && r.top >= 0 && r.bottom <= window.innerHeight;
+        }),
+    }));
+    check(`${name}: the language button turns the menu to Spanish, and it still fits`,
+      spanish.local === 'JUGAR EN LOCAL' && spanish.other.endsWith('ENGLISH') && spanish.stored === 'es' && spanish.fits, JSON.stringify(spanish));
+    await (touch ? page.tap('.howto-open') : page.click('.howto-open'));
+    await page.waitForSelector('.howto-panel');
+    const carta = await page.evaluate(() => {
+      const body = document.querySelector('.howto-body');
+      return { title: document.getElementById('howtoTitle').textContent, shield: body.textContent.includes('Escudo'),
+        noSideScroll: body.scrollWidth <= body.clientWidth };
+    });
+    check(`${name}: the card is in Spanish too`, carta.title === 'CÓMO SE JUEGA' && carta.shield && carta.noSideScroll, JSON.stringify(carta));
+    if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/es-howto-${name.replace(/ /g, '-')}.png` });
+    if (touch) await page.tap('#howtoClose'); else await page.keyboard.press('Escape');
+    if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/es-menu-${name.replace(/ /g, '-')}.png` });
+    await page.reload();
+    await page.waitForSelector('#localGameBtn');
+    check(`${name}: the choice survives a reload`, (await page.textContent('#localGameBtn')).trim() === 'JUGAR EN LOCAL');
+    await (touch ? page.tap('#langBtn') : page.click('#langBtn'));
+    check(`${name}: and back to English`, (await page.textContent('#localGameBtn')).trim() === 'LOCAL GAME' &&
+      await page.evaluate(() => document.documentElement.lang === 'en' && localStorage.getItem('teratron-lang') === 'en'));
+
     if (name === 'desktop') {
       await page.click('#networkGameBtn');
       check('the submenu opens over it', await page.isVisible('#createRoomBtn'));

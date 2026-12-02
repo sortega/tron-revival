@@ -1,6 +1,7 @@
 // Network lobby screen: seats, settings, chat, and the hand-over to the game.
 // The room logic lives in RoomConnection; see design/networking.md.
 
+import { t } from '../i18n';
 import type { Screen, ScreenManager, LobbyOptions, GameRoomInfo } from './ScreenManager';
 import { RoomConnection, generateRoomCode } from '../network/RoomConnection';
 import type { PeerDiagnostics, RoomStatus } from '../network/RoomConnection';
@@ -20,6 +21,9 @@ import { disableRelay, enableRelay, relayState } from '../network/relay';
 import type { RelayState } from '../network/relay';
 import { qrSvg } from '../util/qr';
 import { uniqueNamesGenerator, adjectives, animals } from 'unique-names-generator';
+
+const botLevel = (level: 'easy' | 'normal' | 'hard'): string =>
+  t(level === 'easy' ? 'lobby.botEasy' : level === 'hard' ? 'lobby.botHard' : 'lobby.botNormal');
 
 const NICKNAME_KEY = 'teratron-nickname';
 const DIAGNOSTICS_INTERVAL_MS = 2000;
@@ -70,7 +74,7 @@ export class NetworkLobby implements Screen {
       <div class="ui-screen lobby-container">
         <div class="lobby-header">
           <div class="lobby-head">
-            <h1 class="ui-title lobby-title">LOBBY</h1>
+            <h1 class="ui-title lobby-title">${t('lobby.title')}</h1>
             ${howToPlayButton()}
           </div>
           <div id="connectionStatus" class="lobby-status"></div>
@@ -138,20 +142,20 @@ export class NetworkLobby implements Screen {
     let text: string;
     let color = '#ff0';
     if (status === 'connecting') {
-      text = 'Connecting...';
+      text = t('lobby.connecting');
     } else if (status === 'searching') {
-      text = 'Looking for the room... (can take a few seconds)';
+      text = t('lobby.searching');
     } else if (status === 'closed') {
-      text = 'Disconnected';
+      text = t('lobby.disconnected');
       color = '#f44';
     } else if (!this.room.isHost() && !this.room.isHostPresent()) {
-      text = 'Host disconnected — waiting for it to come back...';
+      text = t('lobby.hostAway');
       color = '#fa0';
     } else if (this.room.isHost() && this.lobbyState && getFilledSlotCount(this.lobbyState) < 2) {
-      text = 'Room created — share the code or add an AI player';
+      text = t('lobby.created');
       color = '#0f0';
     } else {
-      text = 'Connected';
+      text = t('lobby.connected');
       color = '#0f0';
     }
     statusEl.textContent = text;
@@ -160,11 +164,7 @@ export class NetworkLobby implements Screen {
     const hints: string[] = [];
     if (this.notice) hints.push(this.notice);
     if (status === 'ready' && !this.room.hasTurn()) {
-      hints.push(this.room.relayDidFail()
-        ? 'The relay did not answer: players on mobile data or strict networks may be unable to connect.'
-        : this.relay === 'locked'
-        ? 'The relay is off: players on mobile data or strict networks may be unable to connect.'
-        : 'No TURN relay configured: players on mobile data or strict networks may be unable to connect.');
+      hints.push(t(this.room.relayDidFail() ? 'lobby.relayNoAnswer' : this.relay === 'locked' ? 'lobby.relayOff' : 'lobby.relayNone'));
     }
     noticeEl.textContent = hints.join(' ');
   }
@@ -186,14 +186,14 @@ export class NetworkLobby implements Screen {
     if (this.relay === 'none') {
       box.innerHTML = '';
     } else if (this.relay === 'on') {
-      box.innerHTML = `<span class="lobby-relay-on">RELAY ON</span>
-        <button id="relayOff" class="ui-btn ui-btn-sm ui-btn-red">turn off</button>`;
+      box.innerHTML = `<span class="lobby-relay-on">${t('lobby.relayOn')}</span>
+        <button id="relayOff" class="ui-btn ui-btn-sm ui-btn-red">${t('lobby.relayTurnOff')}</button>`;
     } else if (!asking) {
-      box.innerHTML = `<button id="relayAsk" class="ui-btn ui-btn-sm ui-btn-teal">USE RELAY…</button>`;
+      box.innerHTML = `<button id="relayAsk" class="ui-btn ui-btn-sm ui-btn-teal">${t('lobby.relayUse')}</button>`;
     } else {
       box.innerHTML = `
         <form id="relayForm" class="lobby-relay-form">
-          <input id="relayPassword" class="ui-input" type="password" placeholder="Relay password" aria-label="Relay password"
+          <input id="relayPassword" class="ui-input" type="password" placeholder="${t('lobby.relayPassword')}" aria-label="${t('lobby.relayPassword')}"
             autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" />
           <button id="relayOk" class="ui-btn ui-btn-sm ui-btn-green" type="submit">OK</button>
           <button id="relayCancel" class="ui-btn ui-btn-sm ui-btn-red" type="button">✕</button>
@@ -221,7 +221,7 @@ export class NetworkLobby implements Screen {
         // The room is joined again with the relay (the tab remembers the room)
         if (opened) window.location.reload();
         else {
-          this.renderRelay(true, window.isSecureContext ? 'Wrong password' : 'The relay needs HTTPS');
+          this.renderRelay(true, t(window.isSecureContext ? 'lobby.relayWrong' : 'lobby.relayHttps'));
           document.getElementById('relayPassword')?.focus();
         }
       });
@@ -241,27 +241,27 @@ export class NetworkLobby implements Screen {
       <div class="lobby-sec lobby-sec-settings">
         <div id="lobbyOptions"></div>
         <div class="ui-field">
-          <label class="ui-label" for="nicknameInput">Your Nickname:</label>
+          <label class="ui-label" for="nicknameInput">${t('lobby.nickname')}</label>
           <div class="ui-row">
             <input id="nicknameInput" class="ui-input lobby-nickname" type="text" maxlength="24" value="${escapeHtml(this.myNickname)}"
               autocapitalize="words" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="done" />
-            <button id="randomNicknameBtn" class="ui-btn ui-btn-blue lobby-dice" title="Generate random nickname">🎲</button>
+            <button id="randomNicknameBtn" class="ui-btn ui-btn-blue lobby-dice" title="${t('lobby.randomNickname')}">🎲</button>
           </div>
         </div>
       </div>
 
       <div id="roomSection" class="lobby-sec lobby-sec-room">
-        <label class="ui-label">Room Code:</label>
+        <label class="ui-label">${t('lobby.roomCode')}</label>
         <div class="lobby-room">
           <div class="lobby-room-main">
             <div id="roomCode" class="lobby-code">${escapeHtml(roomId)}</div>
             <div class="ui-row">
-              <button id="copyCodeBtn" class="ui-btn ui-btn-blue">📋 CODE</button>
-              <button id="copyLinkBtn" class="ui-btn ui-btn-blue">🔗 LINK</button>
+              <button id="copyCodeBtn" class="ui-btn ui-btn-blue">${t('lobby.copyCode')}</button>
+              <button id="copyLinkBtn" class="ui-btn ui-btn-blue">${t('lobby.copyLink')}</button>
             </div>
           </div>
           <div class="lobby-qr-wrap">
-            <button id="qrBtn" class="lobby-qr" title="Scan to join" aria-label="QR code of the room link: tap to change its size">${qrSvg(link)}</button>
+            <button id="qrBtn" class="lobby-qr" title="${t('lobby.scan')}" aria-label="${t('lobby.qrLabel')}">${qrSvg(link)}</button>
             <div id="qrCaption" class="lobby-qr-caption"></div>
           </div>
         </div>
@@ -270,7 +270,7 @@ export class NetworkLobby implements Screen {
       <div id="lobbyAction" class="lobby-sec lobby-sec-action"></div>
 
       <div class="lobby-sec lobby-sec-leave">
-        <button id="disconnectBtn" class="ui-btn ui-btn-red ui-btn-wide">LEAVE ROOM</button>
+        <button id="disconnectBtn" class="ui-btn ui-btn-red ui-btn-wide">${t('lobby.leave')}</button>
       </div>
     `;
 
@@ -287,8 +287,8 @@ export class NetworkLobby implements Screen {
       this.setNickname(nickname);
       nicknameInput.value = nickname;
     });
-    this.setupCopyButton('copyCodeBtn', roomId, '📋 CODE');
-    this.setupCopyButton('copyLinkBtn', link, '🔗 LINK');
+    this.setupCopyButton('copyCodeBtn', roomId, t('lobby.copyCode'));
+    this.setupCopyButton('copyLinkBtn', link, t('lobby.copyLink'));
     document.getElementById('qrBtn')?.addEventListener('click', () => {
       this.qrBig = !this.qrBig;
       this.renderQrSize();
@@ -303,7 +303,7 @@ export class NetworkLobby implements Screen {
   private renderQrSize(): void {
     document.getElementById('roomSection')?.classList.toggle('lobby-qr-big', this.qrBig);
     const caption = document.getElementById('qrCaption');
-    if (caption) caption.innerHTML = `<span>Scan to join · </span>tap to ${this.qrBig ? 'shrink' : 'enlarge'}`;
+    if (caption) caption.innerHTML = `<span>${t('lobby.scan')} · </span>${t(this.qrBig ? 'lobby.qrShrink' : 'lobby.qrEnlarge')}`;
   }
 
   private renderSettingsPanel(): void {
@@ -319,34 +319,34 @@ export class NetworkLobby implements Screen {
     const canStart = state !== null && canStartGame(state);
 
     options.innerHTML = `
-      <h3 class="ui-heading lobby-heading">${isHost ? 'Settings' : 'Info'}</h3>
+      <h3 class="ui-heading lobby-heading">${t(isHost ? 'lobby.settings' : 'lobby.info')}</h3>
 
       <div class="ui-field">
-        <label class="ui-label">Game Mode:</label>
+        <label class="ui-label">${t('setup.gameMode')}</label>
         <div class="ui-row">
-          <button id="ffaBtn" class="ui-toggle" aria-pressed="${gameMode === 'ffa'}" ${editable ? '' : 'disabled'}>FFA</button>
-          <button id="teamBtn" class="ui-toggle" aria-pressed="${gameMode === 'team'}" ${editable ? '' : 'disabled'}>TEAMS</button>
+          <button id="ffaBtn" class="ui-toggle" aria-pressed="${gameMode === 'ffa'}" ${editable ? '' : 'disabled'}>${t('setup.ffa')}</button>
+          <button id="teamBtn" class="ui-toggle" aria-pressed="${gameMode === 'team'}" ${editable ? '' : 'disabled'}>${t('setup.teams')}</button>
         </div>
       </div>
 
       <div class="ui-field">
-        <label class="ui-label">Level:</label>
-        ${state ? levelPickerHtml(levelMode, editable) : '<div style="color: #666;">Loading...</div>'}
+        <label class="ui-label">${t('setup.level')}</label>
+        ${state ? levelPickerHtml(levelMode, editable) : `<div style="color: #666;">${t('common.loading')}</div>`}
       </div>
     `;
 
     // On a phone the start button stays in view (screens.css: .ui-sticky)
     action.classList.toggle('ui-sticky', state !== null && isHost);
     if (!state) {
-      action.innerHTML = `<div class="ui-banner">Connecting to room...</div>`;
+      action.innerHTML = `<div class="ui-banner">${t('lobby.connectingRoom')}</div>`;
     } else if (isHost) {
       action.innerHTML = `
         <button id="startGameBtn" class="ui-start" ${canStart ? '' : 'disabled'}>
-          START GAME
-          ${canStart ? '' : `<small>(${gameMode === 'team' ? 'needs 4 players' : 'needs 2 players'})</small>`}
+          ${t('setup.start')}
+          ${canStart ? '' : `<small>(${t(gameMode === 'team' ? 'lobby.needsFour' : 'lobby.needsTwo')})</small>`}
         </button>`;
     } else {
-      action.innerHTML = `<div class="ui-banner">Waiting for host to start...</div>`;
+      action.innerHTML = `<div class="ui-banner">${t('lobby.waitingHost')}</div>`;
     }
 
     document.getElementById('ffaBtn')?.addEventListener('click', () => this.room.setGameMode('ffa'));
@@ -366,7 +366,7 @@ export class NetworkLobby implements Screen {
       void navigator.clipboard?.writeText(text).then(() => {
         const btn = document.getElementById(id);
         if (!btn) return;
-        btn.textContent = '✓ COPIED';
+        btn.textContent = t('lobby.copied');
         setTimeout(() => {
           const current = document.getElementById(id);
           if (current) current.textContent = label;
@@ -384,8 +384,8 @@ export class NetworkLobby implements Screen {
     const state = this.lobbyState;
     if (!state) {
       panel.innerHTML = `
-        <h3 class="ui-heading">Players</h3>
-        <div class="lobby-empty">Waiting for lobby data...</div>
+        <h3 class="ui-heading">${t('setup.players')}</h3>
+        <div class="lobby-empty">${t('lobby.waitingData')}</div>
       `;
       return;
     }
@@ -397,12 +397,12 @@ export class NetworkLobby implements Screen {
 
     const slotsHtml = mode === 'team'
       ? `<div>
-           <h4 class="lobby-team-heading" style="color: ${getSlotColor('team', 0)};">TEAM PURPLE</h4>
+           <h4 class="lobby-team-heading" style="color: ${getSlotColor('team', 0)};">${t('team.purple')}</h4>
            ${slot(0)}${slot(2)}
          </div>
          <hr class="lobby-team-rule" />
          <div>
-           <h4 class="lobby-team-heading" style="color: ${getSlotColor('team', 1)};">TEAM BROWN</h4>
+           <h4 class="lobby-team-heading" style="color: ${getSlotColor('team', 1)};">${t('team.brown')}</h4>
            ${slot(1)}${slot(3)}
          </div>`
       : `${slot(0)}${slot(1)}${slot(2)}${slot(3)}`;
@@ -410,16 +410,16 @@ export class NetworkLobby implements Screen {
     const selfId = this.room.getSelfId();
     const spectatorsHtml = state.spectators.map(peer => `
       <div class="ui-seat lobby-spectator">
-        <div class="ui-seat-name">👁 ${escapeHtml(peer.nickname)}${peer.peerId === selfId ? ' (You)' : ''}${peer.peerId === state.hostPeerId ? ' 🛠️' : ''}${peer.queued ? ' <span title="Asked to play" class="lobby-wants">· wants to play</span>' : ''}</div>
+        <div class="ui-seat-name">👁 ${escapeHtml(peer.nickname)}${peer.peerId === selfId ? ` (${t('common.you')})` : ''}${peer.peerId === state.hostPeerId ? ' 🛠️' : ''}${peer.queued ? ` <span title="${t('lobby.askedToPlay')}" class="lobby-wants">· ${t('lobby.wantsToPlay')}</span>` : ''}</div>
         ${this.linkBadge(peer.peerId)}
       </div>
     `).join('');
 
     panel.innerHTML = `
-      <h3 class="ui-heading">Players</h3>
+      <h3 class="ui-heading">${t('setup.players')}</h3>
       ${slotsHtml}
       ${state.spectators.length > 0 ? `
-        <h3 id="spectatorsHeading" class="ui-heading lobby-heading-sub">Spectators (${state.spectators.length}/${MAX_WATCHERS})</h3>
+        <h3 id="spectatorsHeading" class="ui-heading lobby-heading-sub">${t('lobby.spectators', { n: state.spectators.length, max: MAX_WATCHERS })}</h3>
         ${spectatorsHtml}
       ` : ''}
     `;
@@ -450,13 +450,13 @@ export class NetworkLobby implements Screen {
   private linkBadge(peerId: string | null): string {
     if (!peerId || peerId === this.room.getSelfId()) return '';
     const info = this.diagnostics.get(peerId);
-    return `<span class="link-badge${info?.path === 'relay' ? ' link-badge-relay' : ''}" data-peer="${escapeHtml(peerId)}" title="Connection to this player">${this.linkText(info)}</span>`;
+    return `<span class="link-badge${info?.path === 'relay' ? ' link-badge-relay' : ''}" data-peer="${escapeHtml(peerId)}" title="${t('lobby.linkTitle')}">${this.linkText(info)}</span>`;
   }
 
   private linkText(info: PeerDiagnostics | undefined): string {
     if (!info) return '';
     const rtt = info.rttMs !== null ? `${info.rttMs}ms` : '';
-    const path = info.path === 'relay' ? 'relay' : info.path === 'direct' ? 'direct' : '';
+    const path = info.path === 'relay' ? t('lobby.linkRelay') : info.path === 'direct' ? t('lobby.linkDirect') : '';
     return [rtt, path].filter(Boolean).join(' · ');
   }
 
@@ -489,33 +489,33 @@ export class NetworkLobby implements Screen {
       statusText = `${escapeHtml(slot.nickname)} 🤖`;
       if (isHost) {
         const options = (['easy', 'normal', 'hard'] as const)
-          .map(d => `<option value="${d}" ${slot.ai === d ? 'selected' : ''}>${d}</option>`).join('');
-        actions = `<select id="botLevel${index}" class="ui-select lobby-bot-level" aria-label="Bot level">${options}</select>
+          .map(d => `<option value="${d}" ${slot.ai === d ? 'selected' : ''}>${botLevel(d)}</option>`).join('');
+        actions = `<select id="botLevel${index}" class="ui-select lobby-bot-level" aria-label="${t('lobby.botLevel')}">${options}</select>
           ${smallBtn(`removeBot${index}`, '✕', 'red')}`;
       } else {
-        statusText += ` <span class="lobby-seat-ai-level">(${slot.ai})</span>`;
+        statusText += ` <span class="lobby-seat-ai-level">(${botLevel(slot.ai)})</span>`;
       }
     } else if (isMyGuest) {
       statusText = `<input id="guestName${index}" class="ui-input lobby-guest-name" type="text" maxlength="${MAX_NAME_LENGTH}"
-        value="${escapeHtml(slot.nickname)}" data-guest="${slot.guest}" aria-label="Name of the player here"
+        value="${escapeHtml(slot.nickname)}" data-guest="${slot.guest}" aria-label="${t('lobby.guestName')}"
         autocapitalize="words" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="done" />`;
-      actions = `<span class="lobby-seat-with">with you</span>${smallBtn(`removeLocal${index}`, '✕', 'red')}`;
+      actions = `<span class="lobby-seat-with">${t('lobby.withYou')}</span>${smallBtn(`removeLocal${index}`, '✕', 'red')}`;
     } else if (slot.guest) {
-      statusText = `${escapeHtml(slot.nickname || 'Player')} <span class="lobby-seat-with">with ${escapeHtml(slot.hostName ?? '')}</span>`;
+      statusText = `${escapeHtml(slot.nickname || t('common.player'))} <span class="lobby-seat-with">${escapeHtml(t('lobby.with', { name: slot.hostName ?? '' }))}</span>`;
       actions = this.linkBadge(slot.peerId);
     } else if (isOccupied) {
-      statusText = escapeHtml(slot.nickname || 'Player');
-      if (isMe) statusText += ' (You)';
+      statusText = escapeHtml(slot.nickname || t('common.player'));
+      if (isMe) statusText += ` (${t('common.you')})`;
       if (slot.isHost) statusText += ' 🛠️';
-      actions = isMe ? smallBtn(`leaveSlot${index}`, 'LEAVE', 'red') : this.linkBadge(slot.peerId);
+      actions = isMe ? smallBtn(`leaveSlot${index}`, t('lobby.leaveSeat'), 'red') : this.linkBadge(slot.peerId);
     } else {
-      statusText = 'Open';
-      actions = smallBtn(`joinSlot${index}`, 'JOIN', 'blue');
+      statusText = t('lobby.open');
+      actions = smallBtn(`joinSlot${index}`, t('lobby.joinSeat'), 'blue');
       // More people at this keyboard: only for somebody who plays, and not on touch layouts
       if (mySlotIndex !== null && !isTouchDevice() && this.room.getMySlots().length <= MAX_GUESTS) {
-        actions += smallBtn(`addLocal${index}`, '+ LOCAL', 'green');
+        actions += smallBtn(`addLocal${index}`, t('lobby.addLocal'), 'green');
       }
-      if (isHost) actions += smallBtn(`addBot${index}`, '+ AI', 'teal');
+      if (isHost) actions += smallBtn(`addBot${index}`, t('lobby.addBot'), 'teal');
     }
 
     return `
@@ -534,12 +534,12 @@ export class NetworkLobby implements Screen {
     if (!panel) return;
 
     panel.innerHTML = `
-      <h3 class="ui-heading">Chat</h3>
+      <h3 class="ui-heading">${t('lobby.chat')}</h3>
       <div id="chatMessages" class="lobby-chat-messages"></div>
       <div class="ui-row">
-        <input id="chatInput" class="lobby-chat-input" type="text" maxlength="300" placeholder="Type a message..."
-          autocomplete="off" enterkeyhint="send" aria-label="Chat message" />
-        <button id="chatSendBtn" class="ui-btn ui-btn-green lobby-chat-send">SEND</button>
+        <input id="chatInput" class="lobby-chat-input" type="text" maxlength="300" placeholder="${t('lobby.chatPlaceholder')}"
+          autocomplete="off" enterkeyhint="send" aria-label="${t('lobby.chatLabel')}" />
+        <button id="chatSendBtn" class="ui-btn ui-btn-green lobby-chat-send">${t('lobby.chatSend')}</button>
       </div>
     `;
 
@@ -573,7 +573,7 @@ export class NetworkLobby implements Screen {
     const enabled = state !== null;
 
     chatMessages.innerHTML = messages.length === 0
-      ? `<div class="lobby-chat-empty">${enabled ? 'No messages yet...' : 'Connecting...'}</div>`
+      ? `<div class="lobby-chat-empty">${t(enabled ? 'lobby.chatEmpty' : 'lobby.connecting')}</div>`
       : messages.map(msg => {
         // White for non-players (null slot), otherwise the slot colour
         const color = msg.senderSlotIndex !== null ? getSlotColor(mode, msg.senderSlotIndex) : '#fff';

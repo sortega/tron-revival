@@ -5,10 +5,10 @@ import { TURN_SPEED } from '../TronPlayer';
 export type TouchMode = 'buttons' | 'heading' | 'classic';
 
 export const TOUCH_MODES: readonly TouchMode[] = ['buttons', 'heading', 'classic'];
-export const TOUCH_MODE_LABELS: Record<TouchMode, string> = {
-  buttons: 'BUTTONS',
-  heading: 'POINT',
-  classic: 'STICK',
+export const TOUCH_MODE_LABELS: Record<TouchMode, 'touch.buttons' | 'touch.point' | 'touch.stick'> = {
+  buttons: 'touch.buttons',
+  heading: 'touch.point',
+  classic: 'touch.stick',
 };
 export const DEFAULT_TOUCH_MODE: TouchMode = 'buttons';
 

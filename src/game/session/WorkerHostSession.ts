@@ -5,6 +5,7 @@
 // `?worker=0` keeps everything on the page's thread, as does a browser where the worker
 // cannot start. See design/local-and-ai.md and design/research/performance.md.
 
+import { t } from '../../i18n';
 import type { SlotIndex } from '../../types/lobby';
 import type { GameConfig, GamePlayer, TronGameStateData, TronInput } from '../../types/game';
 import type { PixelGrid } from '../PixelGrid';
@@ -121,7 +122,7 @@ export class WorkerHostSession implements AuthoritativeSession {
     this.worker = null;
     document.removeEventListener('visibilitychange', this.handleVisibility);
     if (this.framesReceived > 0) {
-      this.onEnded?.('The game stopped unexpectedly.');
+      this.onEnded?.(t('game.stopped'));
       return;
     }
     const fallback = new HostSession(this.config, {

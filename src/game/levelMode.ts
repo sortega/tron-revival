@@ -2,6 +2,8 @@
 // A level mode is a string: 'cycle' (every level, in order), one level id, or several ids
 // separated by commas (those levels, in the order of the level list).
 
+import { t } from '../i18n';
+import type { MessageKey } from '../i18n';
 import { LEVELS } from '../types/game';
 import type { LevelMode } from '../types/lobby';
 
@@ -46,7 +48,12 @@ export function toggleLevel(mode: LevelMode, id: string): LevelMode {
 }
 
 /** "All levels", "Bricks", "Bricks, Selva". */
+/** The name of a level in the current language. */
+export function levelName(id: string): string {
+  return t(`level.${id}` as MessageKey);
+}
+
 export function describeLevels(mode: LevelMode): string {
   const list = levelIndices(mode);
-  return list.length === LEVELS.length ? 'All levels' : list.map(i => LEVELS[i]!.name).join(', ');
+  return list.length === LEVELS.length ? t('levels.allLevels') : list.map(i => levelName(LEVELS[i]!.id)).join(', ');
 }

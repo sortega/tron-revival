@@ -1,6 +1,7 @@
 // Local game setup screen: choose who plays in each slot, mode and level.
 // See design/local-and-ai.md.
 
+import { t } from '../i18n';
 import type { Screen, ScreenManager } from './ScreenManager';
 import { getSlotColor } from '../types/lobby';
 import { normalizeLevelMode } from '../game/levelMode';
@@ -78,8 +79,7 @@ export class LocalSetup implements Screen {
     };
     const used = new Set([...padsBySlot.values()].flat());
     const spare = pads.map(p => p.index).filter(index => !used.has(index));
-    const padHint = pads.length === 0 ? 'Gamepads: press a button on a pad to use it'
-      : spare.length > 0 ? 'Spare gamepads:' : 'Gamepads: drag a pad onto a player';
+    const padHint = t(pads.length === 0 ? 'local.padsNone' : spare.length > 0 ? 'local.padsSpare' : 'local.padsDrag');
 
     const rows = SLOTS.map(slot => {
       const kind = setup.slots[slot]!;
@@ -92,10 +92,10 @@ export class LocalSetup implements Screen {
           <div class="ui-seat-dot" style="background: ${color};
                       box-shadow: ${kind === 'off' ? 'none' : `0 0 8px ${color}`}; opacity: ${kind === 'off' ? 0.3 : 1};"></div>
           <select id="slotKind${slot}" class="ui-select">
-            ${SLOT_KINDS.map(k => `<option value="${k.kind}" ${k.kind === kind ? 'selected' : ''}>${k.label}</option>`).join('')}
+            ${SLOT_KINDS.map(k => `<option value="${k.kind}" ${k.kind === kind ? 'selected' : ''}>${t(k.label)}</option>`).join('')}
           </select>
           ${kind === 'human' ? `<input id="slotName${slot}" class="ui-input setup-name" type="text" maxlength="${MAX_NAME_LENGTH}"
-            value="${escapeHtml(setup.names?.[slot] ?? '')}" placeholder="${escapeHtml(defaultName(setup.gameMode, slot))}" aria-label="Name"
+            value="${escapeHtml(setup.names?.[slot] ?? '')}" placeholder="${escapeHtml(defaultName(setup.gameMode, slot))}" aria-label="${t('local.name')}"
             autocapitalize="words" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="done" />` : ''}
           <div class="setup-seat-detail">${detail}</div>
         </div>`;
@@ -105,34 +105,34 @@ export class LocalSetup implements Screen {
     this.container.innerHTML = `
       <div class="ui-screen setup-screen">
         <div class="setup-head">
-          <h1 class="ui-title setup-title">LOCAL GAME</h1>
+          <h1 class="ui-title setup-title">${t('local.title')}</h1>
           ${howToPlayButton()}
         </div>
         <div class="ui-panel setup-panel">
           <div class="setup-col">
-            <h3 class="ui-heading">Players</h3>
+            <h3 class="ui-heading">${t('setup.players')}</h3>
             ${rows}
             <div id="padHint" class="setup-pads" data-pad-drop="none">${padHint} ${spare.map(chip).join('')}</div>
           </div>
           <div class="setup-col">
             <div class="ui-field setup-mode">
-              <label class="ui-label">Game Mode:</label>
+              <label class="ui-label">${t('setup.gameMode')}</label>
               <div class="ui-row">
-                <button id="ffaBtn" class="ui-toggle" aria-pressed="${setup.gameMode === 'ffa'}">FFA</button>
-                <button id="teamBtn" class="ui-toggle" aria-pressed="${setup.gameMode === 'team'}">TEAMS</button>
+                <button id="ffaBtn" class="ui-toggle" aria-pressed="${setup.gameMode === 'ffa'}">${t('setup.ffa')}</button>
+                <button id="teamBtn" class="ui-toggle" aria-pressed="${setup.gameMode === 'team'}">${t('setup.teams')}</button>
               </div>
             </div>
             <div class="ui-field">
-              <label class="ui-label">Level:</label>
+              <label class="ui-label">${t('setup.level')}</label>
               ${levelPickerHtml(setup.levelMode, true)}
             </div>
             <div class="setup-start ui-sticky">
               <button id="startBtn" class="ui-start" ${canStart ? '' : 'disabled'}>
-                START GAME
-                ${canStart ? '' : `<small>(${setup.gameMode === 'team' ? 'teams need all 4 slots' : 'needs at least 2 players'})</small>`}
+                ${t('setup.start')}
+                ${canStart ? '' : `<small>(${t(setup.gameMode === 'team' ? 'local.needsFour' : 'local.needsTwo')})</small>`}
               </button>
             </div>
-            <button id="backBtn" class="ui-btn ui-btn-red ui-btn-wide">BACK</button>
+            <button id="backBtn" class="ui-btn ui-btn-red ui-btn-wide">${t('common.back')}</button>
           </div>
         </div>
       </div>

@@ -2,6 +2,7 @@
 // Lobby state lives in Trystero's synchronised state; the host reconciles player
 // profiles into seats. See design/networking.md.
 
+import { t } from '../i18n';
 import { normalizeLevelMode } from '../game/levelMode';
 import { joinRoom, createUserIdentity, exportUserIdentity, importUserIdentity } from 'trystero';
 import type { MessageAction, RequestAction, Room, RoomError, SharedState, UserIdentity, UserState } from 'trystero';
@@ -266,7 +267,7 @@ export class RoomConnection {
       // The host says goodbye when it closes the room, so guests need not wait
       this.byeAction.onMessage((_reason, { userId }) => {
         if (userId === this.current?.hostId && userId !== this.selfId) {
-          this.close('The host closed the room.');
+          this.close(t('room.hostClosed'));
         } else if (this.isHost() && userId !== this.selfId) {
           // A guest left for good: its seat need not be kept for a return
           this.departed.add(userId);
@@ -333,13 +334,13 @@ export class RoomConnection {
             // We were the host and nobody is left to give the room back: recreate it
             this.becomeHost();
           } else {
-            this.close('Could not reach the room. Check the code — or the host may be on a network that blocks direct connections.');
+            this.close(t('room.unreachable'));
           }
         }, resumeAsHost ? HOST_RESUME_WAIT_MS : GUEST_JOIN_TIMEOUT_MS);
       }
     } catch (err) {
       console.error('[room] Failed to join:', err);
-      this.close('Could not connect to the multiplayer network.');
+      this.close(t('room.noNetwork'));
     }
   }
 
@@ -409,13 +410,13 @@ export class RoomConnection {
   private handleRoomError(err: RoomError): void {
     console.warn('[room] error:', err.code, err.message);
     if (err.code === 'relay-failed') {
-      this.callbacks.onNotice?.('Trouble reaching the signaling relays; players may take longer to appear.');
+      this.callbacks.onNotice?.(t('room.signalingTrouble'));
     } else if (err.code === 'peer-connect-failed') {
       this.callbacks.onNotice?.(err.turnConfigured
         ? 'Could not establish a connection with a player, even through the relay server.'
         : 'Could not establish a direct connection with a player, and no TURN relay is configured.');
     } else if (err.code === 'identity-failed') {
-      this.close('Could not create a player identity in this browser.');
+      this.close(t('room.noIdentity'));
     }
   }
 
@@ -577,7 +578,7 @@ export class RoomConnection {
     } else if (!this.refusedTimer) {
       this.refusedTimer = setTimeout(() => {
         this.refusedTimer = null;
-        this.close(`The room is full: all seats are taken and it already has ${MAX_WATCHERS} spectators.`);
+        this.close(t('room.full', { max: MAX_WATCHERS }));
       }, REFUSED_AFTER_MS);
     }
   }
@@ -593,7 +594,7 @@ export class RoomConnection {
     if (this.hostGoneTimer) clearTimeout(this.hostGoneTimer);
     this.hostGoneTimer = null;
     if (!present) {
-      this.hostGoneTimer = setTimeout(() => this.close('The host left the room.'), HOST_GONE_TIMEOUT_MS);
+      this.hostGoneTimer = setTimeout(() => this.close(t('room.hostLeft')), HOST_GONE_TIMEOUT_MS);
     }
     this.callbacks.onHostPresence?.(present);
   }

@@ -1,9 +1,10 @@
 // Level picker shared by the local set-up and the network lobby: one chip per level.
 // See src/game/levelMode.ts for what a tap does.
 
+import { t } from '../i18n';
 import { LEVELS } from '../types/game';
 import type { LevelMode } from '../types/lobby';
-import { describeLevels, levelIndices, toggleLevel } from '../game/levelMode';
+import { describeLevels, levelIndices, levelName, toggleLevel } from '../game/levelMode';
 import { escapeHtml } from '../util/html';
 
 // Styles: screens.css (.level-chip and friends)
@@ -20,10 +21,10 @@ export function levelPickerHtml(mode: LevelMode, editable: boolean): string {
   const chosen = new Set(levelIndices(mode));
   const all = chosen.size === LEVELS.length;
   return `<div class="level-chips">
-    ${chip('levelAll', 'ALL', all)}
-    ${LEVELS.map((level, index) => chip(`level-${level.id}`, level.name, !all && chosen.has(index))).join('')}
+    ${chip('levelAll', t('levels.all'), all)}
+    ${LEVELS.map((level, index) => chip(`level-${level.id}`, levelName(level.id), !all && chosen.has(index))).join('')}
   </div>
-  <div class="ui-hint">${all ? 'Every level in turn. Tap one to play only that.' : 'Tap to add or remove levels; they are played in turn.'}</div>`;
+  <div class="ui-hint">${escapeHtml(t(all ? 'levels.hintAll' : 'levels.hintSome'))}</div>`;
 }
 
 /** Wire the chips: `getMode` is read at the time of the tap. */

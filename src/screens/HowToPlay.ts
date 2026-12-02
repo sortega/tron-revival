@@ -1,6 +1,7 @@
 // The "how to play" card: a dialog over whatever screen opened it.
 // See design/how-to-play.md.
 
+import { t } from '../i18n';
 import { itemEntries } from '../game/howToPlay';
 import type { ItemEntry } from '../game/howToPlay';
 import { CONTROL_SCHEMES, SHARED_SCHEMES } from '../game/input/controlSchemes';
@@ -38,58 +39,56 @@ function itemRow(item: ItemEntry): string {
 
 function cardHtml(): string {
   const { automatic, weapons } = itemEntries();
-  const solo = CONTROL_SCHEMES.solo;
   const shared = SHARED_SCHEMES.map((scheme, i) =>
-    `<li>Player ${i + 1}: <b>${escapeHtml(CONTROL_SCHEMES[scheme].label)}</b></li>`).join('');
+    `<li>${t('howto.sharedPlayer', { n: i + 1, keys: escapeHtml(CONTROL_SCHEMES[scheme].label) })}</li>`).join('');
+  // howto.* texts are ours and may contain <b>; values put into them are escaped here
   return `
     <div class="howto-panel ui-panel" role="dialog" aria-modal="true" aria-labelledby="howtoTitle">
       <div class="howto-head">
-        <h2 id="howtoTitle" class="ui-title howto-title">HOW TO PLAY</h2>
-        <button id="howtoClose" class="ui-btn ui-btn-sm ui-btn-red" aria-label="Close">✕</button>
+        <h2 id="howtoTitle" class="ui-title howto-title">${t('howto.title')}</h2>
+        <button id="howtoClose" class="ui-btn ui-btn-sm ui-btn-red" aria-label="${t('howto.close')}">✕</button>
       </div>
       <div class="howto-body">
-        <h3 class="ui-heading">The game</h3>
+        <h3 class="ui-heading">${t('howto.game')}</h3>
         <ul class="howto-list">
-          <li>You never stop, and you leave a <b>trail</b> behind you.</li>
-          <li>Touch any trail or wall — your own trail too — and you are out.</li>
-          <li>The <b>last one standing</b> wins the round.</li>
-          <li>The edges are open: leave on one side, come back on the other.</li>
+          <li>${t('howto.game1')}</li>
+          <li>${t('howto.game2')}</li>
+          <li>${t('howto.game3')}</li>
+          <li>${t('howto.game4')}</li>
         </ul>
 
-        <h3 class="ui-heading">Controls</h3>
-        <p class="howto-text">Three things only: <b>turn left</b>, <b>turn right</b> and <b>action</b>.
-          Action fires the weapon you hold and, between rounds, says you are ready.</p>
+        <h3 class="ui-heading">${t('howto.controls')}</h3>
+        <p class="howto-text">${t('howto.controlsIntro')}</p>
         <ul class="howto-list">
-          <li><b>Keyboard</b>, one player: ${escapeHtml(solo.label)}.</li>
-          <li><b>Several at one keyboard</b> (left right · action):
+          <li>${t('howto.keyboard', { keys: escapeHtml(CONTROL_SCHEMES.solo.label) })}</li>
+          <li>${t('howto.shared')}
             <ul class="howto-list howto-keys">${shared}</ul></li>
-          <li><b>Phone</b>: the ◀ ▶ buttons on the left and ACTION on the right.</li>
-          <li><b>Gamepad</b>: stick or d-pad to turn, any button for action.</li>
+          <li>${t('howto.phone')}</li>
+          <li>${t('howto.gamepad')}</li>
         </ul>
 
-        <h3 class="ui-heading">Items</h3>
-        <p class="howto-text"><b>Round</b> items work by themselves the moment you drive over them.</p>
+        <h3 class="ui-heading">${t('howto.items')}</h3>
+        <p class="howto-text">${t('howto.itemsRound')}</p>
         <ul class="howto-items">${automatic.map(itemRow).join('')}</ul>
-        <p class="howto-text"><b>Square</b> items are weapons: you keep one until it runs out, and fire it with action.
-          Picking up another replaces it.</p>
+        <p class="howto-text">${t('howto.itemsSquare')}</p>
         <ul class="howto-items">${weapons.map(itemRow).join('')}</ul>
 
-        <h3 class="ui-heading">The arena</h3>
+        <h3 class="ui-heading">${t('howto.arena')}</h3>
         <div class="howto-item howto-portal">
           ${icon('portal_01', 1)}
           <div>
-            <div class="howto-item-name">Portals</div>
-            <div class="howto-item-line">They come in pairs: drive into one, come out of the other.</div>
+            <div class="howto-item-name">${t('howto.portals')}</div>
+            <div class="howto-item-line">${t('howto.portalsLine')}</div>
           </div>
         </div>
         <ul class="howto-list">
-          <li>Some levels have dangers of their own: doors that close, guns, a hand.</li>
+          <li>${t('howto.hazards')}</li>
         </ul>
 
-        <h3 class="ui-heading">Rounds</h3>
+        <h3 class="ui-heading">${t('howto.rounds')}</h3>
         <ul class="howto-list">
-          <li>After a round everybody presses <b>action</b> to start the next one.</li>
-          <li>In teams, every member still standing scores for the team.</li>
+          <li>${t('howto.rounds1')}</li>
+          <li>${t('howto.rounds2')}</li>
         </ul>
       </div>
     </div>`;
@@ -137,7 +136,7 @@ export function showHowToPlay(): void {
 
 /** Markup of the button that opens the card (wire it with `bindHowToPlay`). */
 export function howToPlayButton(extraClass = ''): string {
-  return `<button class="ui-btn ui-btn-sm ui-btn-teal howto-open ${extraClass}" type="button">? HOW TO PLAY</button>`;
+  return `<button class="ui-btn ui-btn-sm ui-btn-teal howto-open ${extraClass}" type="button">${t('howto.button')}</button>`;
 }
 
 /** Make every HOW TO PLAY button inside `root` open the card. */

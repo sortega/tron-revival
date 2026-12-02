@@ -1,5 +1,7 @@
 // Gamepad mapping and assignment (no DOM dependencies). See design/gamepad.md.
 
+import { t } from '../../i18n';
+
 import type { TronInput } from '../../types/game';
 
 /** The part of a `Gamepad` that is read here (so that tests can fake one). */
@@ -91,5 +93,5 @@ export function mergeInputs(inputs: readonly TronInput[]): TronInput {
 /** How the pads of a human are called on screen: `pad 2`, `pad 1+3`, or `pad` for a lone human; null without one. */
 export function padLabel(pads: readonly number[], lone: boolean): string | null {
   if (pads.length === 0) return null;
-  return lone ? 'pad' : `pad ${pads.map(i => i + 1).join('+')}`;
+  return lone ? t('pad.one') : t('pad.numbered', { numbers: pads.map(i => i + 1).join('+') });
 }

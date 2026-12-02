@@ -1,5 +1,7 @@
 // Local game configuration logic (no DOM dependencies). See design/local-and-ai.md.
 
+import { t } from '../i18n';
+import type { MessageKey } from '../i18n';
 import type { GameMode, LevelMode, SlotIndex } from '../types/lobby';
 import { getSlotColor, getSlotColorName } from '../types/lobby';
 import type { BotDifficulty, ControlScheme, GameConfig, GamePlayer } from '../types/game';
@@ -8,12 +10,12 @@ import { sanitizeName } from '../network/roomLogic';
 
 export type LocalSlotKind = 'off' | 'human' | `ai-${BotDifficulty}`;
 
-export const SLOT_KINDS: { kind: LocalSlotKind; label: string }[] = [
-  { kind: 'off', label: 'Off' },
-  { kind: 'human', label: 'Human' },
-  { kind: 'ai-easy', label: 'AI Easy' },
-  { kind: 'ai-normal', label: 'AI Normal' },
-  { kind: 'ai-hard', label: 'AI Hard' },
+export const SLOT_KINDS: { kind: LocalSlotKind; label: MessageKey }[] = [
+  { kind: 'off', label: 'local.off' },
+  { kind: 'human', label: 'local.human' },
+  { kind: 'ai-easy', label: 'local.aiEasy' },
+  { kind: 'ai-normal', label: 'local.aiNormal' },
+  { kind: 'ai-hard', label: 'local.aiHard' },
 ];
 
 export interface LocalSetupState {
@@ -65,7 +67,7 @@ export function buildLocalConfig(setup: LocalSetupState): GameConfig {
     const base = defaultName(setup.gameMode, slot);
     players.push({
       slotIndex: slot,
-      nickname: kind === 'human' ? sanitizeName(setup.names?.[slot], base) : `${base} Bot`,
+      nickname: kind === 'human' ? sanitizeName(setup.names?.[slot], base) : t('name.bot', { color: base }),
       color: getSlotColor(setup.gameMode, slot),
       control: kind === 'human'
         ? { type: 'local', scheme: schemes.get(slot)! }

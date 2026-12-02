@@ -1,9 +1,10 @@
 // Keyboard control schemes (no DOM dependencies)
 
+import { t } from '../../i18n';
 import type { ControlScheme } from '../../types/game';
 
 export interface SchemeKeys {
-  label: string;      // Short human-readable description
+  readonly label: string;   // Short human-readable description, in the current language
   left: string[];     // KeyboardEvent.code values
   right: string[];
   action: string[];
@@ -11,15 +12,15 @@ export interface SchemeKeys {
 
 export const CONTROL_SCHEMES: Record<ControlScheme, SchemeKeys> = {
   solo: {
-    label: '←/→ or A/D to turn · Space, ↑ or W for action',
+    get label() { return t('keys.solo'); },
     left: ['ArrowLeft', 'KeyA'],
     right: ['ArrowRight', 'KeyD'],
     action: ['Space', 'ArrowUp', 'KeyW'],
   },
-  arrows: { label: '← → · ↑ or Space', left: ['ArrowLeft'], right: ['ArrowRight'], action: ['ArrowUp', 'Space'] },
-  wasd: { label: 'A D · W', left: ['KeyA'], right: ['KeyD'], action: ['KeyW'] },
-  ijkl: { label: 'J L · I', left: ['KeyJ'], right: ['KeyL'], action: ['KeyI'] },
-  numpad: { label: 'Num4 Num6 · Num8', left: ['Numpad4'], right: ['Numpad6'], action: ['Numpad8'] },
+  arrows: { get label() { return t('keys.arrows'); }, left: ['ArrowLeft'], right: ['ArrowRight'], action: ['ArrowUp', 'Space'] },
+  wasd: { get label() { return t('keys.wasd'); }, left: ['KeyA'], right: ['KeyD'], action: ['KeyW'] },
+  ijkl: { get label() { return t('keys.ijkl'); }, left: ['KeyJ'], right: ['KeyL'], action: ['KeyI'] },
+  numpad: { get label() { return t('keys.numpad'); }, left: ['Numpad4'], right: ['Numpad6'], action: ['Numpad8'] },
 };
 
 /** Schemes that can be combined on one keyboard (everything except `solo`). */

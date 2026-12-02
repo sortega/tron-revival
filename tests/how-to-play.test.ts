@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { ITEM_LINES, itemEntries } from '../src/game/howToPlay';
+import { itemEntries } from '../src/game/howToPlay';
 import { AUTOMATIC_ITEMS, WEAPON_ITEMS } from '../src/types/game';
 
 describe('how to play: the items', () => {
-  it('has a line for every item the game can spawn, and for nothing else', () => {
+  it('has a short line for every item the game can spawn', () => {
     const sprites = [...AUTOMATIC_ITEMS, ...WEAPON_ITEMS].map(i => i.sprite);
     expect(new Set(sprites).size).toBe(sprites.length);
-    expect(Object.keys(ITEM_LINES).sort()).toEqual([...sprites].sort());
-    for (const line of Object.values(ITEM_LINES)) {
+    const entries = [...itemEntries().automatic, ...itemEntries().weapons];
+    expect(entries.map(e => e.sprite)).toEqual(sprites);
+    for (const { line } of entries) {
       expect(line.length).toBeGreaterThan(10);
       expect(line.length).toBeLessThan(90);
     }

@@ -2,6 +2,7 @@
 // prediction of the players of this machine and dead reckoning of the others.
 // See design/networking.md.
 
+import { t } from '../../i18n';
 import type { SlotIndex } from '../../types/lobby';
 import type { GamePlayer, RosterEntry, TrailSegment, TronGameStateData, TronInput, TronPlayerState } from '../../types/game';
 import { decodeSnapshot, deserializeState, eventsOf, rosterIdentities } from '../../network/serialization';
@@ -97,7 +98,7 @@ export class GuestSession implements GameSession {
     if (options.awaitSnapshot) this.held = [];
 
     transport.onState = (data) => this.handleState(data);
-    transport.onHostDisconnected = () => this.onEnded?.('Host disconnected');
+    transport.onHostDisconnected = () => this.onEnded?.(t('game.hostDisconnected'));
   }
 
   step(localInputs: ReadonlyMap<SlotIndex, TronInput>): void {

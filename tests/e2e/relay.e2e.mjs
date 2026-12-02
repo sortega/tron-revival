@@ -34,6 +34,8 @@ const notice = (page) => page.textContent('#lobbyNotice');
 try {
   // --- No relay published: the lobby is as it was ---
   const plain = await browser.newPage({ viewport: { width: 1200, height: 800 } });
+  // (the repository now publishes one: hide it from this page)
+  await plain.route('**/relay.lock.json', route => route.fulfill({ status: 404, body: '' }));
   await plain.goto(baseUrl);
   await plain.click('#networkGameBtn');
   await plain.click('#createRoomBtn');

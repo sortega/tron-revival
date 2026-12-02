@@ -1,6 +1,7 @@
 // TronGame - Game screen: layout, input, rendering, sound.
 // All game logic lives behind the GameSession it is given.
 
+import { t } from '../i18n';
 import type { GameScreenOptions, Screen, ScreenManager } from '../screens/ScreenManager';
 import type { GameConfig, TronGameStateData, TronInput, TronRoundState, SoundEvent, RoundPhase } from '../types/game';
 import type { SlotIndex, LevelMode } from '../types/lobby';
@@ -45,7 +46,7 @@ export class TronGame implements Screen {
   private stopAwake: (() => void) | null = null;
   private showFullscreen = (): void => {
     const button = document.getElementById('fullscreenBtn');
-    if (button) button.textContent = fullscreenElement() ? '⛶ EXIT FULL SCREEN' : '⛶ FULL SCREEN';
+    if (button) button.textContent = t(fullscreenElement() ? 'game.exitFullscreen' : 'game.fullscreen');
   };
 
   // `?perf=1`: on-screen readout of the phase timers, for devices without a console
@@ -141,7 +142,7 @@ export class TronGame implements Screen {
   // One line per local human describing their keys
   private controlsHint(): string {
     const humans = this.config.players.filter(p => p.control.type === 'local');
-    if (humans.length === 0) return '<div>Spectating</div>';
+    if (humans.length === 0) return `<div>${t('game.spectating')}</div>`;
     return humans.map(p => {
       const scheme = p.control.type === 'local' ? CONTROL_SCHEMES[p.control.scheme] : null;
       const name = humans.length > 1 ? `<span style="color: ${p.color};">${escapeHtml(p.nickname)}</span>: ` : '';
@@ -213,7 +214,7 @@ export class TronGame implements Screen {
         if (isTouchDevice()) {
           btn.textContent = isMuted ? '🔇' : '🔊';
         } else {
-          btn.textContent = isMuted ? '🔇 MUTED' : '🔊 SOUND';
+          btn.textContent = t(isMuted ? 'game.muted' : 'game.sound');
         }
       }
     });
@@ -368,16 +369,16 @@ export class TronGame implements Screen {
     const betweenRounds = this.session.getViewState()?.round.phase === 'waiting_ready';
     if (me === 'playing' && betweenRounds) {
       // On the round summary: the moment to stop
-      seat = button('watch', '👁 WATCH THE NEXT ROUND', '#8cf');
+      seat = button('watch', t('game.watchNext'), '#8cf');
     } else if (me === 'watching') {
-      seat = `<span id="spectatorLabel" style="color: #8cf;">👁 SPECTATING</span> ${button('ask', 'PLAY NEXT ROUND', '#0f0')}`;
+      seat = `<span id="spectatorLabel" style="color: #8cf;">${t('game.spectatingBadge')}</span> ${button('ask', t('game.playNext'), '#0f0')}`;
     } else if (me === 'joining') {
-      seat = `<span id="spectatorLabel" style="color: #0c8;">You play from the next round</span> ${button('cancel', 'CANCEL', '#fa0')}`;
+      seat = `<span id="spectatorLabel" style="color: #0c8;">${t('game.youPlayNext')}</span> ${button('cancel', t('common.cancel'), '#fa0')}`;
     } else if (me === 'waiting') {
-      const position = audience.queuePosition > 0 ? ` (#${audience.queuePosition} in the queue)` : '';
-      seat = `<span id="spectatorLabel" style="color: #888;">Waiting for a free seat${position}</span> ${button('cancel', 'CANCEL', '#fa0')}`;
+      const position = audience.queuePosition > 0 ? ` ${t('game.queuePosition', { n: audience.queuePosition })}` : '';
+      seat = `<span id="spectatorLabel" style="color: #888;">${t('game.waitingSeat')}${position}</span> ${button('cancel', t('common.cancel'), '#fa0')}`;
     } else if (me === 'leaving') {
-      seat = `<span id="spectatorLabel" style="color: #c84;">You watch from the next round</span> ${button('stay', 'UNDO', '#fa0')}`;
+      seat = `<span id="spectatorLabel" style="color: #c84;">${t('game.youWatchNext')}</span> ${button('stay', t('game.undo'), '#fa0')}`;
     }
     const seatBar = document.getElementById('seatBar');
     if (seatBar) {
@@ -388,7 +389,7 @@ export class TronGame implements Screen {
     if (watchBtn) watchBtn.style.display = me === 'playing' ? '' : 'none';
 
     // --- How to join ---
-    const count = `<span id="watchCount" title="Spectators">👁 ${audience.spectators}</span>`;
+    const count = `<span id="watchCount" title="${t('game.spectatorsTitle')}">👁 ${audience.spectators}</span>`;
     const badge = document.getElementById('joinBadge');
     if (!badge) return;
     // Where to type the code: the address of the game without the room parameter
@@ -399,10 +400,10 @@ export class TronGame implements Screen {
       // Desktop: the code in the header; a click on it opens the QR in a pop-over
       // (it covers the top of the arena while it is open)
       badge.innerHTML = `
-        <button data-room-action="qr" title="Show a QR code to join this room" style="
+        <button data-room-action="qr" title="${t('game.joinQrTitle')}" style="
           padding: 0.4rem 0.7rem; font-family: monospace; cursor: pointer; background: #010; color: #0f0;
           border: 1px solid #063; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-          <span style="color: #888;">JOIN</span> <span id="joinCode">${escapeHtml(room.code)}</span> · ${count}
+          <span style="color: #888;">${t('game.join')}</span> <span id="joinCode">${escapeHtml(room.code)}</span> · ${count}
         </button>
         ${this.showJoinQr ? `<div id="joinQrPop" style="position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
           z-index: 50; margin-top: 6px; background: #111; border: 1px solid #063; padding: 8px; border-radius: 4px; width: 176px;
@@ -462,7 +463,7 @@ export class TronGame implements Screen {
           <h2 style="color: #0ff; margin: 0; text-shadow: 0 0 10px #0ff;">TERATRON</h2>
           ${this.options.room ? '<div id="joinBadge" style="position: relative; flex: 1; min-width: 0; margin: 0 1rem; text-align: center;"></div>' : ''}
           <div style="display: flex; gap: 0.5rem;">
-            ${this.options.room ? `<button id="watchBtn" data-room-action="watch" title="Stop playing and watch from the next round" style="
+            ${this.options.room ? `<button id="watchBtn" data-room-action="watch" title="${t('game.watchTitle')}" style="
               padding: 0.5rem 1rem;
               font-family: monospace;
               cursor: pointer;
@@ -470,7 +471,7 @@ export class TronGame implements Screen {
               color: #8cf;
               border: 1px solid #8cf;
               display: none;
-            ">👁 WATCH</button>` : ''}
+            ">${t('game.watch')}</button>` : ''}
             <button id="muteBtn" style="
               padding: 0.5rem 1rem;
               font-family: monospace;
@@ -478,23 +479,23 @@ export class TronGame implements Screen {
               background: #002;
               color: #0ff;
               border: 1px solid #0ff;
-            ">${soundManager.isMuted() ? '🔇 MUTED' : '🔊 SOUND'}</button>
-            ${fullscreenSupported() ? `<button id="fullscreenBtn" title="The game alone on the whole screen (Escape to leave)" style="
+            ">${t(soundManager.isMuted() ? 'game.muted' : 'game.sound')}</button>
+            ${fullscreenSupported() ? `<button id="fullscreenBtn" title="${t('game.fullscreenTitle')}" style="
               padding: 0.5rem 1rem;
               font-family: monospace;
               cursor: pointer;
               background: #002;
               color: #0ff;
               border: 1px solid #0ff;
-            ">⛶ FULL SCREEN</button>` : ''}
-            ${this.options.onBackToLobby ? `<button id="lobbyBtn" title="Send everyone back to the lobby" style="
+            ">${t('game.fullscreen')}</button>` : ''}
+            ${this.options.onBackToLobby ? `<button id="lobbyBtn" title="${t('game.lobbyTitle')}" style="
               padding: 0.5rem 1rem;
               font-family: monospace;
               cursor: pointer;
               background: #220;
               color: #fc4;
               border: 1px solid #fc4;
-            ">LOBBY</button>` : ''}
+            ">${t('game.lobby')}</button>` : ''}
             <button id="backBtn" style="
               padding: 0.5rem 1rem;
               font-family: monospace;
@@ -502,7 +503,7 @@ export class TronGame implements Screen {
               background: #200;
               color: #f44;
               border: 1px solid #f44;
-            ">BACK TO MENU</button>
+            ">${t('game.backToMenu')}</button>
           </div>
         </div>
 
@@ -816,18 +817,18 @@ export class TronGame implements Screen {
         <!-- Rotate hint for portrait mode -->
         <div class="rotate-hint">
           <div class="rotate-icon">📱</div>
-          <div style="font-size: 1.2rem; margin-bottom: 0.5rem;">Rotate your device</div>
-          <div style="color: #888;">Play in landscape mode</div>
+          <div style="font-size: 1.2rem; margin-bottom: 0.5rem;">${t('game.rotate')}</div>
+          <div style="color: #888;">${t('game.landscape')}</div>
         </div>
 
         <!-- Game layout -->
         <div class="mobile-game-layout">
           <!-- Top buttons -->
           <button id="backBtn" class="back-button-mobile">✕</button>
-          ${this.options.onBackToLobby ? '<button id="lobbyBtn" class="back-button-mobile" style="left: 42px; color: #fc4; border-color: #fc4;" title="Back to lobby">⌂</button>' : ''}
-          <button id="touchModeBtn" class="touch-mode-button" title="Steering mode"></button>
+          ${this.options.onBackToLobby ? `<button id="lobbyBtn" class="back-button-mobile" style="left: 42px; color: #fc4; border-color: #fc4;" title="${t('game.lobbyTitle')}">⌂</button>` : ''}
+          <button id="touchModeBtn" class="touch-mode-button" title="${t('game.steeringMode')}"></button>
           <button id="muteBtn" class="top-button mute-button">${soundManager.isMuted() ? '🔇' : '🔊'}</button>
-          ${this.options.room ? `<button id="watchBtn" data-room-action="watch" class="top-button" style="right: 79px; display: none;" title="Watch from the next round">👁</button>
+          ${this.options.room ? `<button id="watchBtn" data-room-action="watch" class="top-button" style="right: 79px; display: none;" title="${t('game.watchTitle')}">👁</button>
           <div id="joinBadge"></div>
           <div id="seatBar" style="display: none; position: absolute; left: 5px; top: 80px; z-index: 20; font-family: monospace;
             font-size: 0.7rem; line-height: 1.6; background: rgba(0, 0, 0, 0.5); padding: 4px; border-radius: 4px; box-sizing: border-box;"></div>` : ''}
@@ -837,14 +838,14 @@ export class TronGame implements Screen {
           <div id="iosPopup" class="ios-popup" style="display: none;">
             <div class="ios-popup-content">
               <button id="iosPopupClose" class="ios-popup-close">✕</button>
-              <h3>Add to Home Screen</h3>
-              <p>For fullscreen experience on iOS:</p>
+              <h3>${t('game.iosTitle')}</h3>
+              <p>${t('game.iosIntro')}</p>
               <ol>
-                <li>Tap the <strong>Share</strong> button <span style="font-size: 1.2em;">⬆️</span></li>
-                <li>Scroll down and tap <strong>"Add to Home Screen"</strong></li>
-                <li>Tap <strong>Add</strong></li>
+                <li>${t('game.iosStep1')} <span style="font-size: 1.2em;">⬆️</span></li>
+                <li>${t('game.iosStep2')}</li>
+                <li>${t('game.iosStep3')}</li>
               </ol>
-              <p style="color: #888; font-size: 0.8em;">Then open from your home screen</p>
+              <p style="color: #888; font-size: 0.8em;">${t('game.iosThen')}</p>
             </div>
           </div>
           <!-- Full-screen Canvas -->
@@ -856,7 +857,7 @@ export class TronGame implements Screen {
 
           <!-- Right: Action button -->
           <div id="actionZone" class="control-zone control-zone-right">
-            <div id="actionButton" class="action-button">ACTION</div>
+            <div id="actionButton" class="action-button">${t('touch.action')}</div>
           </div>
         </div>
       </div>
@@ -882,11 +883,11 @@ export class TronGame implements Screen {
     if (this.touchSlot === null || !this.input) return;
     const slot = this.touchSlot;
     if (view.round.phase === 'waiting_ready') {
-      this.input.showTouchAction(view.match.playersReady.includes(slot) ? 'NOT READY' : 'READY', true);
+      this.input.showTouchAction(view.match.playersReady.includes(slot) ? t('touch.notReady') : t('touch.ready'), true);
     } else {
       const alive = view.round.players.find(p => p.slotIndex === slot)?.alive === true;
       const speedUp = view.round.speedUp !== undefined && !!this.session.setSpeedUp;
-      this.input.showTouchAction(speedUp ? 'SPEED UP' : 'ACTION', speedUp || (view.round.phase === 'playing' && alive));
+      this.input.showTouchAction(speedUp ? t('touch.speedUp') : t('touch.action'), speedUp || (view.round.phase === 'playing' && alive));
     }
   }
 
@@ -907,8 +908,8 @@ export class TronGame implements Screen {
   private speedUpHint(speedUp: 'offered' | 'on' | undefined): string | null {
     if (speedUp === 'on') return `▶▶ ×${SPEED_UP_FACTOR}`;
     if (speedUp !== 'offered' || !this.session.setSpeedUp) return null;
-    if (this.localBindings().length > 0) return 'Hold action to speed up time';
-    return isTouchDevice() ? 'Hold the arena to speed up time' : 'Hold space to speed up time';
+    if (this.localBindings().length > 0) return t('game.speedUpAction');
+    return t(isTouchDevice() ? 'game.speedUpArena' : 'game.speedUpSpace');
   }
 
   // Holding action (or, without a player here, space, the arena or a pad's action) speeds the round up
@@ -952,7 +953,7 @@ export class TronGame implements Screen {
     if (!this.renderer) return;
     const view = this.session.getViewState();
     if (!view) {
-      this.renderer.renderMessage('Waiting for host...');
+      this.renderer.renderMessage(t('game.waitingForHost'));
       return;
     }
 
@@ -970,7 +971,7 @@ export class TronGame implements Screen {
       if (!this.levelLoading) this.loadLevel(levelIndex, view.match.levelMode);
       // The picture of the last round stays until the new level can be drawn with it,
       // all in one frame (design/architecture.md, "Changing level in one frame")
-      if (this.loadedLevelIndex === -1) this.renderer.renderMessage('Loading…');
+      if (this.loadedLevelIndex === -1) this.renderer.renderMessage(t('common.loading'));
       return;
     }
 
@@ -992,7 +993,7 @@ export class TronGame implements Screen {
     if (hint) this.renderer.renderHint(hint);
     const silentMs = stats?.silentMs ?? 0;
     if (silentMs > HOST_SILENCE_MS) {
-      this.renderer.renderNotice('Connection to the host lost', `waiting… ${Math.floor(silentMs / 1000)}s`);
+      this.renderer.renderNotice(t('game.hostLost'), t('game.hostLostWaiting', { s: Math.floor(silentMs / 1000) }));
     }
   }
 

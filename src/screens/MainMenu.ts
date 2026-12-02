@@ -1,5 +1,6 @@
 // Main menu screen
 
+import { getLocale, setLocale, t } from '../i18n';
 import type { Screen, ScreenManager } from './ScreenManager';
 import { escapeHtml } from '../util/html';
 import { normalizeRoomCode } from '../network/roomCode';
@@ -33,23 +34,24 @@ export class MainMenu implements Screen {
           ${this.message ? `<div class="menu-message">${escapeHtml(this.message)}</div>` : ''}
 
           <div class="menu-main">
-            <button id="localGameBtn" class="menu-btn">LOCAL GAME</button>
-            <button id="networkGameBtn" class="menu-btn">NETWORK GAME</button>
+            <button id="localGameBtn" class="menu-btn">${t('menu.local')}</button>
+            <button id="networkGameBtn" class="menu-btn">${t('menu.network')}</button>
           </div>
           ${howToPlayButton('menu-howto')}
+          <button id="langBtn" class="ui-btn ui-btn-sm ui-btn-teal menu-howto menu-lang" type="button" lang="${getLocale() === 'es' ? 'en' : 'es'}">🌐 ${t('lang.other')}</button>
 
           <div id="submenu" class="menu-sub ui-panel">
-            <button id="createRoomBtn" class="ui-btn ui-btn-green">CREATE ROOM</button>
-            <button id="joinRoomBtn" class="ui-btn ui-btn-blue">JOIN ROOM</button>
+            <button id="createRoomBtn" class="ui-btn ui-btn-green">${t('menu.createRoom')}</button>
+            <button id="joinRoomBtn" class="ui-btn ui-btn-blue">${t('menu.joinRoom')}</button>
           </div>
 
           <div id="joinInputSection" class="menu-sub menu-join ui-panel">
-            <label for="roomCodeInput">Enter room code or paste link:</label>
+            <label for="roomCodeInput">${t('menu.enterCode')}</label>
             <input id="roomCodeInput" class="ui-input" type="text" placeholder="red-bear-moon"
               autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="go" />
             <div class="ui-row">
-              <button id="joinConfirmBtn" class="ui-btn ui-btn-green">JOIN</button>
-              <button id="joinCancelBtn" class="ui-btn ui-btn-red">CANCEL</button>
+              <button id="joinConfirmBtn" class="ui-btn ui-btn-green">${t('menu.join')}</button>
+              <button id="joinCancelBtn" class="ui-btn ui-btn-red">${t('common.cancel')}</button>
             </div>
             <div id="joinError" class="menu-error" style="display: none;"></div>
           </div>
@@ -79,6 +81,14 @@ export class MainMenu implements Screen {
     const joinConfirmBtn = document.getElementById('joinConfirmBtn');
     const joinCancelBtn = document.getElementById('joinCancelBtn');
     const joinError = document.getElementById('joinError');
+
+    // The other language (design/i18n.md)
+    document.getElementById('langBtn')?.addEventListener('click', () => {
+      setLocale(getLocale() === 'es' ? 'en' : 'es', true);
+      this.showingSubmenu = false;
+      this.showingJoinInput = false;
+      this.render();
+    });
 
     document.getElementById('localGameBtn')?.addEventListener('click', () => {
       this.screenManager.showLocalSetup();
@@ -145,7 +155,7 @@ export class MainMenu implements Screen {
 
     if (!roomId) {
       if (errorEl) {
-        errorEl.textContent = 'Please enter a valid room code or link';
+        errorEl.textContent = t('menu.badCode');
         errorEl.style.display = 'block';
       }
       return;

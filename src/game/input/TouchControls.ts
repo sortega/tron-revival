@@ -1,6 +1,7 @@
 // On-screen steering for touch devices: three selectable modes, and the action button.
 // See design/touch-controls.md.
 
+import { t } from '../../i18n';
 import nipplejs from 'nipplejs';
 import {
   CLASSIC_TRAVEL, DEFAULT_TOUCH_MODE, HEADING_DEADZONE, HEADING_RADIUS, TOUCH_MODES, TOUCH_MODE_LABELS,
@@ -9,11 +10,7 @@ import {
 import type { TouchMode } from './touchSteering';
 
 const STORAGE_KEY = 'teratron-touch-mode';
-const HINTS: Record<TouchMode, string> = {
-  buttons: '',
-  heading: 'drag towards where you want to go',
-  classic: '',
-};
+const hintOf = (mode: TouchMode): string => (mode === 'heading' ? t('touch.pointHint') : '');
 
 function loadMode(): TouchMode {
   try {
@@ -125,12 +122,12 @@ export class TouchControls {
     this.stick = null;
     this.knob = null;
     this.zone.innerHTML = '';
-    if (this.modeButton) this.modeButton.textContent = `🕹 ${TOUCH_MODE_LABELS[this.mode]}`;
+    if (this.modeButton) this.modeButton.textContent = `🕹 ${t(TOUCH_MODE_LABELS[this.mode])}`;
 
-    if (HINTS[this.mode]) {
+    if (hintOf(this.mode)) {
       const hint = document.createElement('div');
       hint.className = 'steer-hint';
-      hint.textContent = HINTS[this.mode];
+      hint.textContent = hintOf(this.mode);
       this.zone.appendChild(hint);
     }
 

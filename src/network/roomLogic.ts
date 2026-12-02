@@ -1,6 +1,7 @@
 // Lobby rules: pure functions over the room's shared state. No networking here.
 // See design/networking.md ("Lobby").
 
+import { t } from '../i18n';
 import type { GameMode, LevelMode, LobbyState, PlayerSlot, SlotIndex, Spectator } from '../types/lobby';
 import { aiPeerId, createEmptySlot, getSlotColor, getSlotColorName } from '../types/lobby';
 import type { BotDifficulty, ControlScheme, GameConfig, GamePlayer, PlayerControl } from '../types/game';
@@ -293,7 +294,7 @@ export function canStart(room: SharedRoom): boolean {
 }
 
 export function botName(mode: GameMode, slot: SlotIndex): string {
-  return `${getSlotColorName(mode, slot)} Bot`;
+  return t('name.bot', { color: getSlotColorName(mode, slot) });
 }
 
 /** View model used by the lobby screen. */

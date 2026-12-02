@@ -1,9 +1,10 @@
 // TronRenderer - Canvas rendering for the Tron game
 
+import { t, t as i18n } from '../i18n';
 import { FULLSCREEN_EVENTS, fullscreenElement } from '../util/screen';
 import { decodePng } from './png';
 import type { GameMode, SlotIndex } from '../types/lobby';
-import { FFA_COLORS, TEAM_COLORS, getSlotColor, getSlotColorName } from '../types/lobby';
+import { FFA_COLORS, TEAM_COLORS, getSlotColor } from '../types/lobby';
 import { NO_OWNER, botOf } from '../types/game';
 import { roundBadge } from './roundResult';
 import { whiteFlashAlpha } from './flash';
@@ -923,7 +924,7 @@ export class TronRenderer {
 
     // Countdown number
     const displayNum = Math.ceil(countdown);
-    const text = displayNum > 0 ? String(displayNum) : 'GO!';
+    const text = displayNum > 0 ? String(displayNum) : t('arena.go');
 
     this.ctx.fillStyle = '#0ff';
     this.ctx.font = 'bold 120px monospace';
@@ -981,7 +982,7 @@ export class TronRenderer {
 
       // "YOU" (the name if several play here) and the keys, on the side with more room
       const scheme = config.control.type === 'local' ? CONTROL_SCHEMES[config.control.scheme] : null;
-      const lines = [own.length > 1 ? config.nickname : 'YOU'];
+      const lines = [own.length > 1 ? config.nickname : t('arena.you')];
       if (this.showKeys && scheme) lines.push(...scheme.label.split(' · '));
       const pad = this.padLabels.get(config.slotIndex);
       if (pad) lines.push(pad.toUpperCase());
@@ -1016,7 +1017,7 @@ export class TronRenderer {
     this.ctx.font = 'bold 36px monospace';
     this.ctx.textAlign = 'center';
     this.ctx.textBaseline = 'middle';
-    const title = match.currentRound > 1 ? `ROUND ${match.currentRound}` : 'GET READY';
+    const title = match.currentRound > 1 ? t('round.title', { n: match.currentRound }) : t('round.getReady');
     const team = match.gameMode === 'team';
     // In team mode the team scores are the headline, and the table moves down
     const shift = team ? 35 : 0;
@@ -1038,10 +1039,10 @@ export class TronRenderer {
     this.ctx.textBaseline = 'alphabetic';
     const headerY = CANVAS_HEIGHT / 2 - 55 + shift;
     this.ctx.textAlign = 'right';
-    this.ctx.fillText('Wins', winsX, headerY);
-    this.ctx.fillText('MR', mrX, headerY);
+    this.ctx.fillText(t('round.wins'), winsX, headerY);
+    this.ctx.fillText(t('round.mr'), mrX, headerY);
     this.ctx.textAlign = 'left';
-    this.ctx.fillText('Player', nicknameX, headerY);
+    this.ctx.fillText(t('round.player'), nicknameX, headerY);
 
     // Player scores and ready status
     const startY = CANVAS_HEIGHT / 2 - 30 + shift;
@@ -1112,7 +1113,7 @@ export class TronRenderer {
       }
 
       // Ready status
-      const statusText = isReady ? 'READY' : 'waiting...';
+      const statusText = isReady ? t('round.ready') : t('round.waiting');
       this.ctx.fillStyle = isReady ? '#0f0' : '#666';
       this.ctx.textAlign = 'left';
       this.ctx.fillText(statusText, statusX, y);
@@ -1123,23 +1124,23 @@ export class TronRenderer {
     this.ctx.font = '16px monospace';
     this.ctx.textAlign = 'center';
     const instructionY = startY + this.players.length * 35 + 40;
-    this.ctx.fillText('Press ACTION when ready', PLAY_WIDTH / 2, instructionY);
+    this.ctx.fillText(t(roundWinner === null ? 'round.pressFirst' : 'round.pressAgain'), PLAY_WIDTH / 2, instructionY);
 
     // Spectators, and who changes seats when the next round starts (design/spectators.md)
     const audience = this.audience;
     if (audience) {
       const list = (names: string[]): string => names.length > 2
-        ? `${names.slice(0, 2).join(', ')} +${names.length - 2}` : names.join(' and ');
+        ? `${names.slice(0, 2).join(', ')} +${names.length - 2}` : (names.length === 2 ? t('round.and', { a: names[0]!, b: names[1]! }) : names.join(''));
       const lines: { text: string; color: string }[] = [];
-      if (audience.spectators > 0) lines.push({ text: `👁 ${audience.spectators} watching`, color: '#8cf' });
+      if (audience.spectators > 0) lines.push({ text: t('round.watching', { n: audience.spectators }), color: '#8cf' });
       if (audience.joining.length > 0) {
-        lines.push({ text: `${list(audience.joining)} ${audience.joining.length > 1 ? 'join' : 'joins'} next round`, color: '#0c8' });
+        lines.push({ text: t(audience.joining.length > 1 ? 'round.joins.many' : 'round.joins.one', { names: list(audience.joining) }), color: '#0c8' });
       }
       if (audience.leaving.length > 0) {
-        lines.push({ text: `${list(audience.leaving)} ${audience.leaving.length > 1 ? 'leave' : 'leaves'} after this round`, color: '#c84' });
+        lines.push({ text: t(audience.leaving.length > 1 ? 'round.leaves.many' : 'round.leaves.one', { names: list(audience.leaving) }), color: '#c84' });
       }
       if (audience.waiting.length > 0) {
-        lines.push({ text: `${list(audience.waiting)} waiting for a seat`, color: '#888' });
+        lines.push({ text: t('round.waitingSeat', { names: list(audience.waiting) }), color: '#888' });
       }
       this.ctx.font = '14px monospace';
       lines.forEach((line, i) => {
@@ -1175,7 +1176,7 @@ export class TronRenderer {
       this.ctx.shadowBlur = 0;
       this.ctx.fillStyle = color;
       this.ctx.font = 'bold 22px monospace';
-      const name = getSlotColorName('team', t as SlotIndex).toUpperCase();
+      const name = i18n(t === 0 ? 'team.purple.short' : 'team.brown.short');
       const label = won(t) ? (dir < 0 ? `🏆 ${name}` : `${name} 🏆`) : name;
       this.ctx.fillText(label, centerX + dir * 90, y);
     }
