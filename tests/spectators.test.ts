@@ -1,6 +1,7 @@
 // Spectators: the reduced-rate stream, and seats changing hands at a round start.
 // See design/spectators.md.
 import { writeFileSync } from 'node:fs';
+import { READY_LOCK_TICKS } from '../src/game/constants';
 import { describe, expect, it } from 'vitest';
 import { HostSession, SPECTATOR_SEND_EVERY } from '../src/game/session/HostSession';
 import { GuestSession } from '../src/game/session/GuestSession';
@@ -379,7 +380,7 @@ describe('roster rules in the simulation', () => {
     let ticks = 0;
     while (game.currentRound === 1 && ticks < 500) { game.tick(inputs()); ticks++; }
     expect(game.currentRound).toBe(2);
-    expect(ticks).toBeGreaterThanOrEqual(69);
-    expect(ticks).toBeLessThan(80);
+    expect(ticks).toBeGreaterThanOrEqual(READY_LOCK_TICKS - 1);
+    expect(ticks).toBeLessThan(READY_LOCK_TICKS + 10);
   });
 });

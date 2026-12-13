@@ -95,7 +95,7 @@ construction.
 
 The next round starts when every player **who stays for it** is ready. Players leaving at
 the round boundary are not waited for; players arriving are not asked (they asked to play).
-If nobody stays (everybody was replaced), the round starts when the 1 s ready lock ends.
+If nobody stays (everybody was replaced), the round starts when the ready lock (¼ s) ends.
 
 ### Alternatives considered
 

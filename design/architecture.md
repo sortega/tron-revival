@@ -84,7 +84,8 @@ Rules of the layering:
 - Round flow: `countdown` → `playing` → `waiting_ready` (everyone presses action to toggle
   "ready"; the next round starts when all are). In network games the players can change at
   that point ([spectators.md](./spectators.md)). Action presses are ignored for the first
-  `READY_LOCK_TICKS` (70 ticks = 1 s) of `waiting_ready`, so a shot fired as the round
+  `READY_LOCK_TICKS` (18 ticks, a quarter of a second; it was 1 s until 2026-12-13) of
+  `waiting_ready`, so a shot fired as the round
   ends is not taken as "ready". A button held through the lock must be released and
   pressed again.
 - **Forcing the next round** (2026-12-13), for when somebody does not ready up. It is not
