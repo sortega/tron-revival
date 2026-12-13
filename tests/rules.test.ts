@@ -3,10 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { PixelGrid } from '../src/game/PixelGrid';
 import { serializeState, deserializeState } from '../src/network/serialization';
 import { createRng } from '../src/game/rng';
-import { PLAY_WIDTH, PLAY_HEIGHT, READY_LOCK_TICKS } from '../src/game/constants';
+import { PLAY_WIDTH, PLAY_HEIGHT, FORCE_AFTER_TICKS, FORCE_ROUND_TICKS, FORCE_SHOW_TICKS, READY_LOCK_TICKS, TICK_RATE } from '../src/game/constants';
+import { TronGameState } from '../src/game/TronGameState';
 import type { SlotIndex } from '../src/types/lobby';
 import type { TronInput } from '../src/types/game';
-import { inputs, loadLevelGrid, makeGame, place, skipCountdown } from './helpers';
+import { inputs, loadLevelGrid, makeGame, makePlayers, place, skipCountdown } from './helpers';
 import { describeDeath } from '../src/game/deathLabels';
 import { describeLevels, normalizeLevelMode, toggleLevel } from '../src/game/levelMode';
 import { LEVEL_DEFINITIONS } from '../src/types/game';
@@ -298,6 +299,85 @@ describe('death explosion', () => {
     }
     expect(frames).toBeGreaterThan(20);
     expect(frames).toBeLessThan(45);
+  });
+});
+
+describe('forcing the next round', () => {
+  // Slot 0 plays on the machine that runs the game (the host, or anybody in a local game)
+  // By default the score screen has been up for the five seconds forcing waits for
+  const between = (early = FORCE_AFTER_TICKS): TronGameState => {
+    const players = makePlayers(3);
+    players[0]!.control = { type: 'local', scheme: 'arrows' };
+    const game = new TronGameState(players, 'ffa', 'blank', createRng(1));
+    skipCountdown(game);
+    game.players[1]!.kill();
+    game.players[2]!.kill();
+    game.tick(new Map());
+    expect(game.phase).toBe('waiting_ready');
+    for (let i = 0; i < early; i++) game.tick(inputs({}, {}, {}));
+    return game;
+  };
+  const hold = (game: TronGameState, slot: number, ticks: number): void => {
+    const held = inputs(...[0, 1, 2].map(s => (s === slot ? { action: true } : {})));
+    for (let i = 0; i < ticks; i++) game.tick(held);
+  };
+
+  it('announces it after half a second, counts down and starts the round at five', () => {
+    const game = between();
+    hold(game, 0, FORCE_SHOW_TICKS - 1);
+    expect(game.serialize().match.forcing).toBeUndefined();
+    hold(game, 0, 1);
+    expect(game.serialize().match.forcing).toBe(5);
+    expect(game.playersReady.has(0 as SlotIndex)).toBe(true);
+    hold(game, 0, TICK_RATE * 3);
+    expect(game.serialize().match.forcing).toBe(2);
+    hold(game, 0, FORCE_ROUND_TICKS - FORCE_SHOW_TICKS - TICK_RATE * 3 - 1);
+    expect(game.phase).toBe('waiting_ready');
+    hold(game, 0, 1);
+    expect(game.phase).toBe('countdown');
+    expect(game.currentRound).toBe(2);
+    expect(game.serialize().match.forcing).toBeUndefined();
+  });
+
+  it('is not possible in the first five seconds of the score screen', () => {
+    const game = between(READY_LOCK_TICKS);
+    hold(game, 0, FORCE_AFTER_TICKS - READY_LOCK_TICKS);
+    expect(game.serialize().match.forcing).toBeUndefined();
+    expect(game.playersReady.has(0 as SlotIndex)).toBe(true);   // The press itself said ready
+    // The button already down starts counting at the five seconds
+    hold(game, 0, FORCE_SHOW_TICKS);
+    expect(game.serialize().match.forcing).toBe(5);
+    hold(game, 0, FORCE_ROUND_TICKS - FORCE_SHOW_TICKS);
+    expect(game.currentRound).toBe(2);
+  });
+
+  it('is called off by letting go, and the holder stays ready', () => {
+    const game = between();
+    hold(game, 0, TICK_RATE * 4);
+    game.tick(inputs({}, {}, {}));
+    expect(game.serialize().match.forcing).toBeUndefined();
+    hold(game, 0, TICK_RATE * 4);
+    expect(game.phase).toBe('waiting_ready');
+    expect(game.playersReady.has(0 as SlotIndex)).toBe(true);
+  });
+
+  it('is not for a guest: their held button only says ready', () => {
+    const game = between();
+    hold(game, 1, FORCE_ROUND_TICKS + 10);
+    expect(game.phase).toBe('waiting_ready');
+    expect(game.serialize().match.forcing).toBeUndefined();
+    expect([...game.playersReady]).toEqual([1]);
+  });
+
+  it('does not count a button held since the round ended', () => {
+    const players = makePlayers(2);
+    players[0]!.control = { type: 'local', scheme: 'arrows' };
+    const game = new TronGameState(players, 'ffa', 'blank', createRng(1));
+    skipCountdown(game);
+    game.players[1]!.kill();
+    const held = inputs({ action: true }, {});
+    for (let i = 0; i < READY_LOCK_TICKS + FORCE_ROUND_TICKS + 10; i++) game.tick(held);
+    expect(game.phase).toBe('waiting_ready');
   });
 });
 

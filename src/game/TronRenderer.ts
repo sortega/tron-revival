@@ -1136,7 +1136,9 @@ export class TronRenderer {
     this.ctx.font = '16px monospace';
     this.ctx.textAlign = 'center';
     const instructionY = startY + this.players.length * 35 + 40;
-    this.ctx.fillText(t(roundWinner === null ? 'round.pressFirst' : 'round.pressAgain'), PLAY_WIDTH / 2, instructionY);
+    if (match.forcing !== undefined) this.ctx.fillStyle = '#ff0';
+    this.ctx.fillText(match.forcing !== undefined ? t('round.forcing', { n: match.forcing })
+      : t(roundWinner === null ? 'round.pressFirst' : 'round.pressAgain'), PLAY_WIDTH / 2, instructionY);
 
     // Spectators, and who changes seats when the next round starts (design/spectators.md)
     const audience = this.audience;

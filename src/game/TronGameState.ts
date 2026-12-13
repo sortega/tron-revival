@@ -47,7 +47,7 @@ interface TracerPath {
   x1: number;
   y1: number;
 }
-import { PLAY_WIDTH, PLAY_HEIGHT, READY_LOCK_TICKS, TICK_RATE } from './constants';
+import { PLAY_WIDTH, PLAY_HEIGHT, FORCE_AFTER_TICKS, FORCE_ROUND_TICKS, FORCE_SHOW_TICKS, READY_LOCK_TICKS, TICK_RATE } from './constants';
 import { WHITE_FLASH_DURATION } from './flash';
 import { ItemLauncher } from './ItemLauncher';
 import { PixelGrid } from './PixelGrid';
@@ -146,6 +146,14 @@ export class TronGameState {
 
   // Track previous action state for one-shot ready detection
   private prevActionState: Map<SlotIndex, boolean> = new Map();
+  // Ticks each player of this machine has held action between rounds, to force the next one
+  private holdTicks: Map<SlotIndex, number> = new Map();
+  // Slots whose action is down since a press that counted (after the ready lock)
+  private holding: Set<SlotIndex> = new Set();
+  // Ticks spent between rounds: forcing waits for FORCE_AFTER_TICKS
+  private waitingTicks = 0;
+  // Whole seconds until a forced round, while one is announced (shown by the renderer)
+  private forcing: number | undefined;
 
   // Border lock animations (multiple players can have active locks)
   private borderLocks: Map<SlotIndex, {
@@ -1763,16 +1771,38 @@ export class TronGameState {
         }
       }
 
+      // A press of a player of this machine that is kept down forces the next round
+      // (design/architecture.md, "Forcing the next round")
+      // once the score screen has been up for a while (design/architecture.md, "Forcing
+      // the next round")
+      const mayForce = this.playerConfigs.some(c => c.slotIndex === slotIndex && c.control.type === 'local');
+      if (isPressed && mayForce && (this.holding.has(slotIndex) || (!wasPressed && !locked))) this.holding.add(slotIndex);
+      else this.holding.delete(slotIndex);
+      const counts = this.holding.has(slotIndex) && this.waitingTicks >= FORCE_AFTER_TICKS;
+      this.holdTicks.set(slotIndex, counts ? (this.holdTicks.get(slotIndex) ?? 0) + 1 : 0);
+
       // Update previous state
       this.prevActionState.set(slotIndex, isPressed);
     }
+    for (const slot of this.holdTicks.keys()) if (!inputs.has(slot)) { this.holdTicks.delete(slot); this.holding.delete(slot); }
+    this.waitingTicks++;
+    let longest = 0;
+    for (const [slot, held] of this.holdTicks) {
+      if (held >= FORCE_SHOW_TICKS) this.playersReady.add(slot);
+      longest = Math.max(longest, held);
+    }
+    this.forcing = longest >= FORCE_SHOW_TICKS ? Math.ceil((FORCE_ROUND_TICKS - longest) / TICK_RATE) : undefined;
+    const forced = longest >= FORCE_ROUND_TICKS;
 
     // The next round starts when everyone who stays for it is ready. Players about to
     // leave are not waited for; if nobody stays, the ready lock is the only pause.
     const next = this.nextPlayers;
     const staying = next === null ? this.playerConfigs : this.playerConfigs.filter(c =>
       next.some(n => n.slotIndex === c.slotIndex && n.owner === c.owner));
-    if (staying.every(c => this.playersReady.has(c.slotIndex)) && (staying.length > 0 || !locked)) {
+    if (forced || (staying.every(c => this.playersReady.has(c.slotIndex)) && (staying.length > 0 || !locked))) {
+      this.holdTicks.clear();
+      this.holding.clear();
+      this.forcing = undefined;
       this.currentRound++;
       // On to the next of the chosen levels (the same one if there is only one)
       this.currentLevelIndex = nextLevelIndex(this.levelMode, this.currentLevelIndex);
@@ -2369,6 +2399,9 @@ export class TronGameState {
   private endRound(alivePlayers: TronPlayer[]): void {
     this.phase = 'waiting_ready';
     this.readyLockTicks = READY_LOCK_TICKS;
+    this.waitingTicks = 0;
+    this.holdTicks.clear();
+    this.holding.clear();
 
     // Clear border lock state
     this.borderLocks.clear();
@@ -2413,6 +2446,7 @@ export class TronGameState {
       currentRound: this.currentRound,
       currentLevelIndex: this.currentLevelIndex,
       playersReady: Array.from(this.playersReady),
+      ...(this.forcing !== undefined && { forcing: this.forcing }),
       gameMode: this.gameMode,
       levelMode: this.levelMode,
       ridiculousDeath: Object.fromEntries(this.ridiculousDeaths),

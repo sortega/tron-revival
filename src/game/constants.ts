@@ -12,6 +12,12 @@ export const FIXED_POINT_SCALE = 1000;
 
 /** Ticks after a round ends during which action presses are not taken as "ready" (1 s). */
 export const READY_LOCK_TICKS = TICK_RATE;
+/** Forcing the next round is possible once the score screen has been up this long */
+export const FORCE_AFTER_TICKS = TICK_RATE * 5;
+/** Between rounds, action held this long by a player of this machine announces a forced round… */
+export const FORCE_SHOW_TICKS = TICK_RATE / 2;
+/** …and held this long starts it (design/architecture.md, "Forcing the next round") */
+export const FORCE_ROUND_TICKS = TICK_RATE * 5;
 
 /** Speeding up while only bots are alive (design/local-and-ai.md, "Speeding up when only bots are left"). */
 export const SPEED_UP_FACTOR = 10;

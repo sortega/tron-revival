@@ -178,6 +178,8 @@ export interface TronMatchState {
   currentRound: number;
   currentLevelIndex: number;  // Index into LEVELS array
   playersReady: SlotIndex[];  // Slots that pressed action
+  /** Whole seconds until the next round is forced by a held button (design/architecture.md) */
+  forcing?: number;
   gameMode: GameMode;
   levelMode: LevelMode;
   ridiculousDeath: Partial<Record<SlotIndex, number>>;  // Deaths by crashing into own color

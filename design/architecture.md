@@ -87,6 +87,20 @@ Rules of the layering:
   `READY_LOCK_TICKS` (70 ticks = 1 s) of `waiting_ready`, so a shot fired as the round
   ends is not taken as "ready". A button held through the lock must be released and
   pressed again.
+- **Forcing the next round** (2026-12-13), for when somebody does not ready up. It is not
+  advertised anywhere. A player on the machine that runs the game — any human of a local
+  game, the host's own players in a network game — **keeps action pressed** between
+  rounds (a press that began after the ready lock). Nothing of this happens in the first
+  `FORCE_AFTER_TICKS` (5 s) of the score screen, so that nobody is rushed: a button
+  already down then starts counting at that moment. After `FORCE_SHOW_TICKS` (0.5 s) of
+  counting the holder counts as ready whatever the press toggled, and the line under the table reads
+  "Forcing new round in Ns" for everybody, guests and spectators too, N counting down the
+  whole seconds left; at `FORCE_ROUND_TICKS` (5 s) the next round starts as if everybody
+  were ready, with the same change of players. Letting go before that calls it off, and
+  the holder stays ready. A guest's held button does nothing more than its press did.
+  The seconds left travel in the match state (`forcing`), so the display needs no clock.
+  The line it replaces says "Press ACTION when ready" (`¿Otra? Pulsa ACCIÓN`), and the
+  forcing line is worded after it: `Forzando otra ronda en N s`.
 
 ## Rendering
 
