@@ -47,6 +47,8 @@ export interface FrameEvents {
   clearedLines?: number[];
   roundStarted?: boolean;
   deaths?: DeathEvent[];
+  /** What human players feel on this tick, flat [slot, kind, ...] (design/haptics.md) */
+  feels?: number[];
   roster?: RosterEntry[];
 }
 
@@ -216,6 +218,8 @@ export interface TronGameStateData {
   roundStarted?: boolean;
   // Players that died on this tick and why
   deaths?: DeathEvent[];
+  /** What human players feel on this tick, flat [slot, kind, ...] (design/haptics.md) */
+  feels?: number[];
   // Color blindness effect remaining frames (for trail color cycling and sprite animation)
   colorBlindnessFrames?: number;
   // White flash effect remaining frames (bomb-on-bomb collision)

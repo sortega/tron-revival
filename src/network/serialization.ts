@@ -55,6 +55,7 @@ interface PackedExtras {
   clearedLines?: number[];
   roundStarted?: boolean;
   deaths?: FrameEvents['deaths'];
+  feels?: number[];
   colorBlindnessFrames?: number;
   whiteFlashFrames?: number;
   roster?: RosterEntry[];
@@ -107,6 +108,7 @@ function packEarlier(events: FrameEvents): PackedEarlier {
   keep('clearedLines', events.clearedLines, !!events.clearedLines?.length);
   keep('roundStarted', true, !!events.roundStarted);
   keep('deaths', events.deaths, !!events.deaths?.length);
+  keep('feels', events.feels, !!events.feels?.length);
   return hasRest ? [events.tick ?? -1, trails, rest] : [events.tick ?? -1, trails];
 }
 
@@ -163,6 +165,7 @@ export function eventsOf(frame: FrameEvents): FrameEvents {
     clearedLines: frame.clearedLines,
     roundStarted: frame.roundStarted,
     deaths: frame.deaths,
+    feels: frame.feels,
     roster: frame.roster,
   };
 }
@@ -434,6 +437,7 @@ export function serializeState(state: WireState): Uint8Array {
   extra('clearedLines', state.clearedLines, !!state.clearedLines?.length);
   extra('roundStarted', true, !!state.roundStarted);
   extra('deaths', state.deaths, !!state.deaths?.length);
+  extra('feels', state.feels, !!state.feels?.length);
   extra('colorBlindnessFrames', state.colorBlindnessFrames, !!state.colorBlindnessFrames);
   extra('whiteFlashFrames', state.whiteFlashFrames, !!state.whiteFlashFrames);
   extra('roster', state.roster);
@@ -491,6 +495,7 @@ export function deserializeState(
     clearedLines: extras.clearedLines,
     roundStarted: extras.roundStarted,
     deaths: extras.deaths,
+    feels: extras.feels,
     colorBlindnessFrames: extras.colorBlindnessFrames,
     whiteFlashFrames: extras.whiteFlashFrames,
     roster: extras.roster,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BlastWatcher, blastStrength } from '../src/game/haptics';
+import { BlastWatcher, RumbleMix, blastStrength } from '../src/game/haptics';
 import type { Explosion } from '../src/types/game';
 
 const bomb = (x: number, y: number, scale = 2): Explosion => ({ id: 0, x, y, frame: 0, scale });
@@ -8,20 +8,20 @@ const glock = (x: number, y: number): Explosion => ({ id: 0, x, y, frame: 0 });
 describe('feeling a bomb', () => {
   it('is strongest at the centre, weak at the edge of the reach, nothing beyond', () => {
     expect(blastStrength(300, 300, bomb(300, 300))).toBe(1);
-    expect(blastStrength(400, 300, bomb(300, 300))).toBeCloseTo(0.65);
-    expect(blastStrength(499, 300, bomb(300, 300))).toBeCloseTo(0.3, 1);
-    expect(blastStrength(500, 300, bomb(300, 300))).toBe(0);
-    expect(blastStrength(300, 520, bomb(300, 300))).toBe(0);
+    expect(blastStrength(350, 300, bomb(300, 300))).toBeCloseTo(0.65);
+    expect(blastStrength(399, 300, bomb(300, 300))).toBeCloseTo(0.3, 1);
+    expect(blastStrength(400, 300, bomb(300, 300))).toBe(0);
+    expect(blastStrength(300, 410, bomb(300, 300))).toBe(0);
   });
 
   it('reaches across the edges of the arena', () => {
-    expect(blastStrength(740, 300, bomb(10, 300))).toBeCloseTo(1 - 0.7 * 20 / 200);
-    expect(blastStrength(300, 590, bomb(300, 20))).toBeCloseTo(1 - 0.7 * 30 / 200);
+    expect(blastStrength(740, 300, bomb(10, 300))).toBeCloseTo(1 - 0.7 * 20 / 100);
+    expect(blastStrength(300, 590, bomb(300, 20))).toBeCloseTo(1 - 0.7 * 30 / 100);
   });
 
   it('reaches twice as far when two bombs collide', () => {
-    expect(blastStrength(600, 300, bomb(300, 300, 4))).toBeCloseTo(1 - 0.7 * 300 / 400);
-    expect(blastStrength(600, 300, bomb(300, 300))).toBe(0);
+    expect(blastStrength(450, 300, bomb(300, 300, 4))).toBeCloseTo(1 - 0.7 * 150 / 200);
+    expect(blastStrength(450, 300, bomb(300, 300))).toBe(0);
   });
 
   it('ignores the small explosions', () => {
@@ -43,5 +43,35 @@ describe('noticing a blast', () => {
     watcher.update([bomb(10, 20)]);
     watcher.update([]);
     expect(watcher.update([bomb(10, 20)])).toHaveLength(1);
+  });
+});
+
+describe('mixing what a pad plays', () => {
+  it('plays an effect on its motor for its time, then nothing', () => {
+    const mix = new RumbleMix();
+    expect(mix.current(0)).toBeNull();
+    mix.add(0, { ms: 100, strong: 0, weak: 0.5 });
+    expect(mix.current(0)).toEqual({ ms: 100, strong: 0, weak: 0.5 });
+    expect(mix.current(40)).toEqual({ ms: 60, strong: 0, weak: 0.5 });
+    expect(mix.current(100)).toBeNull();
+  });
+
+  it('a buzz does not cut a thud short: both play, then what is left of the longer', () => {
+    const mix = new RumbleMix();
+    mix.add(0, { ms: 400, strong: 0.8, weak: 0.48 });   // A blast
+    mix.add(50, { ms: 100, strong: 0, weak: 0.5 });      // The Uzi: its buzz is the stronger
+    expect(mix.current(50)).toEqual({ ms: 100, strong: 0.8, weak: 0.5 });
+    expect(mix.current(150)).toEqual({ ms: 250, strong: 0.8, weak: 0 });
+    expect(mix.current(400)).toBeNull();
+  });
+
+  it('a weaker effect does not replace a stronger one that is still playing', () => {
+    const mix = new RumbleMix();
+    mix.add(0, { ms: 250, strong: 1, weak: 0.6 });       // Death
+    mix.add(100, { ms: 100, strong: 0.5, weak: 0 });     // A shot passing near
+    expect(mix.current(100)).toEqual({ ms: 150, strong: 1, weak: 0.6 });
+    // Once it is over, the weaker one plays
+    mix.add(300, { ms: 100, strong: 0.5, weak: 0 });
+    expect(mix.current(300)).toEqual({ ms: 100, strong: 0.5, weak: 0 });
   });
 });

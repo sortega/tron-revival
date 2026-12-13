@@ -7,6 +7,8 @@ import { CONTROL_SCHEMES } from './controlSchemes';
 import { assignPads, connectedPads, mergeInputs, padInput, padLabel } from './gamepad';
 import type { PadChoices } from './gamepad';
 import { TouchControls } from './TouchControls';
+import { RumbleMix } from '../haptics';
+import type { RumbleEffect } from '../haptics';
 
 /** The connected gamepads, in the browser's order (design/gamepad.md). */
 export function readPads(): Gamepad[] {
@@ -49,6 +51,9 @@ export class InputManager {
 
   // Touch controls (drive one slot)
   private touchSlot: SlotIndex | null = null;
+  // What each pad's motors play, by pad index, and when to tell the pad again
+  private mixes = new Map<number, RumbleMix>();
+  private mixTimers = new Map<number, ReturnType<typeof setTimeout>>();
   private touch: TouchControls | null = null;
   private touchHeading: (() => number | null) | null = null;
 
@@ -107,18 +112,32 @@ export class InputManager {
    * and the phone for `phoneMs` if the on-screen controls are theirs. Where the device
    * and the browser can.
    */
-  rumble(slot: SlotIndex, ms: number, strength: number, phoneMs: number): void {
+  rumble(slot: SlotIndex, effect: RumbleEffect): void {
     for (const pad of this.padsBySlot().get(slot) ?? []) {
-      pad.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strength, weakMagnitude: 0.6 * strength })
-        ?.catch(() => { /* No motor after all */ });
+      let mix = this.mixes.get(pad.index);
+      if (!mix) this.mixes.set(pad.index, mix = new RumbleMix());
+      mix.add(performance.now(), effect);
+      this.playMix(pad.index);
     }
-    if (slot === this.touchSlot && this.touch) {
+    if (effect.phoneMs && slot === this.touchSlot && this.touch) {
       try {
-        navigator.vibrate?.(Math.round(phoneMs));
+        navigator.vibrate?.(Math.round(effect.phoneMs));
       } catch {
         // Not allowed here
       }
     }
+  }
+
+  // Tell a pad what its two motors play now, and again when the first of them is due to change
+  private playMix(index: number): void {
+    clearTimeout(this.mixTimers.get(index));
+    this.mixTimers.delete(index);
+    const now = this.mixes.get(index)?.current(performance.now());
+    const pad = navigator.getGamepads?.()[index];
+    if (!now || !pad) return;
+    pad.vibrationActuator?.playEffect?.('dual-rumble', { duration: Math.round(now.ms), strongMagnitude: now.strong, weakMagnitude: now.weak })
+      ?.catch(() => { /* No motor after all */ });
+    this.mixTimers.set(index, setTimeout(() => this.playMix(index), now.ms));
   }
 
   /**
@@ -162,6 +181,8 @@ export class InputManager {
 
   cleanup(): void {
     window.removeEventListener('keydown', this.handleKeyDown);
+    for (const timer of this.mixTimers.values()) clearTimeout(timer);
+    this.mixTimers.clear();
     window.removeEventListener('keyup', this.handleKeyUp);
     window.removeEventListener('blur', this.handleBlur);
 

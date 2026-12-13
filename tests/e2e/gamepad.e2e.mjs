@@ -200,12 +200,16 @@ try {
     const m = await mine();
     // Action until the round starts, then full lock into the own trail
     await phone.evaluate((pad) => { window.__pad = pad; }, m.phase === 'playing' ? { x: 1, down: [] } : { x: 0, down: i % 4 < 2 ? [0] : [] });
-    died = await phone.evaluate(() => window.__shakes.length > 0);
+    died = await phone.evaluate(() => window.__shakes.some(s => s.startsWith('phone')));
     await sleep(50);
   }
   await sleep(100);
   const shakes = await phone.evaluate(() => window.__shakes);
-  check('on a phone a death shakes the phone and the pad, once', died && [...shakes].sort().join() === 'pad 250 1,phone 250', JSON.stringify(shakes));
+  // (the countdown pulses the pad lightly, weak motor only, and not the phone)
+  const heavy = shakes.filter(s => !/^pad \d+(\.\d+)? 0$/.test(s));
+  check('on a phone a death shakes the phone and the pad, once', died && [...heavy].sort().join() === 'pad 250 1,phone 250', JSON.stringify(shakes));
+  const pulses = shakes.length - heavy.length;
+  check('the countdown pulses the pad at each number, with the weak motor', pulses >= 2 && pulses <= 4, JSON.stringify(shakes));
 
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (err) {

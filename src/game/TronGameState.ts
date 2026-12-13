@@ -20,6 +20,8 @@ import type {
   DeathEvent,
 } from '../types/game';
 import type { GamePlayer } from '../types/game';
+import { botOf } from '../types/game';
+import { FEEL_GLOCK, FEEL_NEAR, FEEL_PICKUP, FEEL_SHOTGUN, FEEL_UZI, NEAR_SHOT_REACH, UZI_FEEL_TICKS } from './haptics';
 import { anyDoorSolidAt, doorFrame } from './doors';
 import { GUN_BURST_CHANCE } from './guns';
 import { createHand, stepHand } from './hand';
@@ -173,6 +175,10 @@ export class TronGameState {
   private frameClearedLines: number[] = [];
   // Deaths this frame, with their cause
   private frameDeaths: DeathEvent[] = [];
+  // What human players feel this frame, flat [slot, kind, ...] (design/haptics.md)
+  private frameFeels: number[] = [];
+  // Shots already felt as passing near: projectile id × 4 + slot
+  private feltShots: Set<number> = new Set();
   // A new round started this frame (renderer must reset trails)
   private frameRoundStarted: boolean = false;
 
@@ -413,6 +419,7 @@ export class TronGameState {
     this.borderLocks.clear();
     this.frameBorderSegments.length = 0;
     this.projectiles = [];
+    this.feltShots.clear();
     this.explosions = [];
     this.rifleBurstState.clear();
     this.colorBlindnessRemainingFrames = 0;
@@ -734,10 +741,12 @@ export class TronGameState {
             if (weaponSprite === 'glock') {
               const playerSpeedFactor = speedFactors.get(player.slotIndex) ?? 1;
               this.createProjectile(player, playerSpeedFactor);
+              this.feel(slotIndex, FEEL_GLOCK);
               this.queueSound('glock');
             } else if (weaponSprite === 'shotgun') {
               // Shotgun: fires 30 pellets in a spread
               this.createShotgunPellets(player);
+              this.feel(slotIndex, FEEL_SHOTGUN);
               this.queueSound('shotgun');
             } else if (weaponSprite === 'bomb') {
               // Bomb: fires a single heavy missile
@@ -765,6 +774,7 @@ export class TronGameState {
             // Uzi: spray 20 tracers per frame while held
             if (weaponDef?.sprite === 'uzi') {
               this.createUziTracers(player);
+              if ((player.equippedWeapon.remainingFrames ?? 0) % UZI_FEEL_TICKS === 0) this.feel(slotIndex, FEEL_UZI);
             }
             player.tickWeapon();
             // Start looping sound if defined
@@ -976,6 +986,68 @@ export class TronGameState {
   }
 
   // Move projectiles and check collisions
+  // Something a human player feels in their hands this frame (design/haptics.md)
+  private feel(slot: SlotIndex, kind: number): void {
+    const config = this.playerConfigs.find(c => c.slotIndex === slot);
+    if (!config || botOf(config)) return;
+    for (let i = 0; i < this.frameFeels.length; i += 2) {
+      if (this.frameFeels[i] === slot && this.frameFeels[i + 1] === kind) return;
+    }
+    this.frameFeels.push(slot, kind);
+  }
+
+  // Somebody else's bullet or tracer passing close to a living human player, once per
+  // shot. `before` has where the shots were before they moved this tick: a tracer jumps
+  // up to 50 px at once, so it is the stretch travelled that counts.
+  private feelNearShots(before: Map<number, number>): void {
+    if (this.projectiles.length === 0) return;
+    const humans = this.players.filter(p => p.alive && this.playerConfigs.some(c => c.slotIndex === p.slotIndex && !botOf(c)));
+    if (humans.length === 0) return;
+    const W = PLAY_WIDTH * 1000;
+    const H = PLAY_HEIGHT * 1000;
+    const reach = NEAR_SHOT_REACH * 1000;
+    const IMAGES = [-1, 0, 1];
+    for (const proj of this.projectiles) {
+      if (proj.type === 'bomb') continue;
+      const rad = (proj.direction * Math.PI) / 180;
+      const ux = Math.cos(rad);
+      const uy = Math.sin(rad);
+      // How far it travelled, straight along its direction and around the edges; 0 if
+      // it did not move in a straight line (a portal, a new shot)
+      const packed = before.get(proj.id);
+      const fromX = packed === undefined ? proj.x : Math.floor(packed / H);
+      const fromY = packed === undefined ? proj.y : packed % H;
+      let length = 0;
+      if (packed !== undefined) {
+        let best = Infinity;
+        for (const ix of IMAGES) for (const iy of IMAGES) {
+          const dx = proj.x + ix * W - fromX;
+          const dy = proj.y + iy * H - fromY;
+          const along = dx * ux + dy * uy;
+          if (along >= 0 && along < best && Math.abs(dx * uy - dy * ux) < 3000) best = along;
+        }
+        if (best !== Infinity) length = best;
+      }
+      const startX = length > 0 ? fromX : proj.x;
+      const startY = length > 0 ? fromY : proj.y;
+      for (const player of humans) {
+        if (proj.ownerSlot === player.slotIndex) continue;
+        const key = proj.id * 4 + player.slotIndex;
+        if (this.feltShots.has(key)) continue;
+        let near = false;
+        for (const ix of IMAGES) for (const iy of IMAGES) {
+          const dx = player.x + ix * W - startX;
+          const dy = player.y + iy * H - startY;
+          const along = Math.max(0, Math.min(length, dx * ux + dy * uy));
+          if (Math.hypot(dx - along * ux, dy - along * uy) <= reach) near = true;
+        }
+        if (!near) continue;
+        this.feltShots.add(key);
+        this.feel(player.slotIndex, FEEL_NEAR);
+      }
+    }
+  }
+
   private tickProjectiles(): void {
     const toRemove = new Set<number>();
     // Bombs in flight (none are launched while projectiles move)
@@ -1744,7 +1816,11 @@ export class TronGameState {
     // Update projectiles, explosions, and bodyguards
     this.tickExplosions();
     if (!roundOver) {
+      // Where the shots are before they move, packed as x × height + y (fixed-point)
+      const before = new Map<number, number>();
+      for (const p of this.projectiles) before.set(p.id, Math.round(p.x) * PLAY_HEIGHT * 1000 + Math.round(p.y));
       this.tickProjectiles();
+      this.feelNearShots(before);
       this.tickBodyguards();
     }
   }
@@ -1991,6 +2067,7 @@ export class TronGameState {
 
   // Handle item pickup
   private pickupItem(player: TronPlayer, item: GameItem): void {
+    this.feel(player.slotIndex, FEEL_PICKUP);
     const def = item.category === 'automatic'
       ? AUTOMATIC_ITEMS.find(d => d.sprite === item.sprite)
       : WEAPON_ITEMS.find(d => d.sprite === item.sprite);
@@ -2481,6 +2558,8 @@ export class TronGameState {
     this.frameClearedLines = [];
     const deaths = this.frameDeaths.length > 0 ? this.frameDeaths : undefined;
     this.frameDeaths = [];
+    const feels = this.frameFeels.length > 0 ? this.frameFeels : undefined;
+    this.frameFeels = [];
     const roundStarted = this.frameRoundStarted || undefined;
     this.frameRoundStarted = false;
 
@@ -2496,6 +2575,7 @@ export class TronGameState {
       clearedLines,
       roundStarted,
       deaths,
+      feels,
       colorBlindnessFrames: this.colorBlindnessRemainingFrames > 0 ? this.colorBlindnessRemainingFrames : undefined,
       whiteFlashFrames: this.whiteFlashRemainingFrames > 0 ? this.whiteFlashRemainingFrames : undefined,
     };

@@ -1,10 +1,11 @@
 import { roundBadge } from '../src/game/roundResult';
 import { describe, expect, it } from 'vitest';
 import { PixelGrid } from '../src/game/PixelGrid';
-import { serializeState, deserializeState } from '../src/network/serialization';
+import { eventsOf, serializeState, deserializeState } from '../src/network/serialization';
 import { createRng } from '../src/game/rng';
 import { PLAY_WIDTH, PLAY_HEIGHT, FORCE_AFTER_TICKS, FORCE_ROUND_TICKS, FORCE_SHOW_TICKS, READY_LOCK_TICKS, TICK_RATE } from '../src/game/constants';
 import { TronGameState } from '../src/game/TronGameState';
+import { FEEL_GLOCK, FEEL_NEAR, FEEL_PICKUP, FEEL_SHOTGUN, FEEL_UZI, UZI_FEEL_TICKS } from '../src/game/haptics';
 import type { SlotIndex } from '../src/types/lobby';
 import type { TronInput } from '../src/types/game';
 import { inputs, loadLevelGrid, makeGame, makePlayers, place, skipCountdown } from './helpers';
@@ -299,6 +300,93 @@ describe('death explosion', () => {
     }
     expect(frames).toBeGreaterThan(20);
     expect(frames).toBeLessThan(45);
+  });
+});
+
+describe('what players feel in their hands', () => {
+  // The kinds felt by each slot over some ticks
+  const felt = (game: TronGameState, ticks: number, input = inputs({}, {})): number[][] => {
+    const all: number[][] = [];
+    for (let i = 0; i < ticks; i++) {
+      game.tick(input);
+      const feels = game.serialize().feels ?? [];
+      for (let j = 0; j < feels.length; j += 2) all.push([feels[j]!, feels[j + 1]!]);
+    }
+    return all;
+  };
+  const start = (): TronGameState => {
+    const game = makeGame(2);
+    skipCountdown(game);
+    place(game, 0, 100, 300, 0);
+    place(game, 1, 100, 500, 0);
+    return game;
+  };
+
+  it('picking up an item is felt once, by who picked it up', () => {
+    const game = start();
+    const p = game.players[0]!;
+    game.items.push({ id: 900, sprite: 'eraser', category: 'automatic', x: p.getScreenX() + 5, y: p.getScreenY() + 5, active: true, hp: 40 });
+    expect(felt(game, 5)).toEqual([[0, FEEL_PICKUP]]);
+  });
+
+  it('firing the Glock and the shotgun is felt by who fires, once per shot', () => {
+    for (const [weapon, kind] of [['glock', FEEL_GLOCK], ['shotgun', FEEL_SHOTGUN]] as const) {
+      const game = start();
+      game.players[0]!.equipWeapon(weapon, 20);
+      expect(felt(game, 3, inputs({ action: true }, {}))).toEqual([[0, kind]]);
+    }
+  });
+
+  it('the Uzi is felt every few ticks while it fires', () => {
+    const game = start();
+    game.players[0]!.equipWeapon('uzi', undefined, 700);
+    const all = felt(game, UZI_FEEL_TICKS * 4, inputs({ action: true }, {}));
+    expect(all).toHaveLength(4);
+    expect(all.every(([slot, kind]) => slot === 0 && kind === FEEL_UZI)).toBe(true);
+  });
+
+  it('a shot passing near is felt once by the other player, and not by who fired', () => {
+    const game = start();
+    // Player 1 rides alongside, 20 px to the side of the bullet's path
+    place(game, 1, 160, 320, 0);
+    game.players[0]!.equipWeapon('glock', 20);
+    const all = felt(game, 30, inputs({ action: true }, {}));
+    expect(all.filter(([, kind]) => kind === FEEL_NEAR)).toEqual([[1, FEEL_NEAR]]);
+  });
+
+  it('the Uzi\'s spray is felt by who stands in it, and not by somebody out of its range', () => {
+    const game = start();
+    place(game, 1, 135, 315, 0);
+    game.players[0]!.equipWeapon('uzi', undefined, 700);
+    // Every tracer is a shot of its own: at most once per tick, for as long as it sprays
+    const near = felt(game, 3, inputs({ action: true }, {})).filter(([, kind]) => kind === FEEL_NEAR);
+    expect(near.length).toBeGreaterThan(0);
+    expect(near.length).toBeLessThanOrEqual(3);
+    expect(near.every(([slot]) => slot === 1)).toBe(true);
+    const far = start();
+    far.players[0]!.equipWeapon('uzi', undefined, 700);
+    expect(felt(far, 3, inputs({ action: true }, {})).filter(([, kind]) => kind === FEEL_NEAR)).toEqual([]);
+  });
+
+  it('reaches a guest: in the frame, and in the events of a frame that was lost', () => {
+    const game = start();
+    game.players[0]!.equipWeapon('glock', 20);
+    game.tick(inputs({ action: true }, {}));
+    const frame = game.serialize();
+    expect(frame.feels).toEqual([0, FEEL_GLOCK]);
+    expect(deserializeState(serializeState(frame)).feels).toEqual([0, FEEL_GLOCK]);
+    game.tick(inputs({}, {}));
+    const next = { ...game.serialize(), earlier: [eventsOf({ ...frame, tick: 7 })] };
+    expect(deserializeState(serializeState(next)).earlier?.[0]?.feels).toEqual([0, FEEL_GLOCK]);
+  });
+
+  it('bots feel nothing', () => {
+    const players = makePlayers(2);
+    players[0]!.control = { type: 'ai', difficulty: 'easy' };
+    const game = new TronGameState(players, 'ffa', 'blank', createRng(1));
+    skipCountdown(game);
+    game.players[0]!.equipWeapon('glock', 20);
+    expect(felt(game, 3, inputs({ action: true }, {}))).toEqual([]);
   });
 });
 

@@ -11,7 +11,7 @@ import { CANVAS_ASPECT, TronRenderer } from './TronRenderer';
 import { InputManager, anyPadAction, isTouchDevice, isIOS } from './input/InputManager';
 import { CONTROL_SCHEMES } from './input/controlSchemes';
 import type { InputBinding } from './input/InputManager';
-import { BlastWatcher, blastStrength } from './haptics';
+import { BlastWatcher, COUNTDOWN_EFFECT, DEATH_EFFECT, FEEL_EFFECTS, blastEffect, blastStrength } from './haptics';
 import { applyFrameToRenderer } from './frameEvents';
 import { nextLevelIndex } from './levelMode';
 import { getSoundManager, type SoundName } from './SoundManager';
@@ -905,9 +905,19 @@ export class TronGame implements Screen {
         const player = round.players.find(p => p.slotIndex === slot);
         if (!player?.alive) continue;
         const strength = blastStrength(player.x / 1000, player.y / 1000, blast);
-        if (strength > 0) this.input?.rumble(slot, 400, strength, 60 + 140 * strength);
+        if (strength > 0) this.input?.rumble(slot, blastEffect(strength));
       }
     }
+  }
+
+  // A light pulse on the pads of this machine at each number of the countdown
+  private countdownShown = 0;
+  private feelCountdown(round: TronRoundState): void {
+    const shown = round.phase === 'countdown' ? Math.ceil(round.countdown) : 0;
+    if (shown !== this.countdownShown && shown > 0) {
+      for (const { slot } of this.localBindings()) this.input?.rumble(slot, COUNTDOWN_EFFECT);
+    }
+    this.countdownShown = shown;
   }
 
   // What the arena says about speeding up, if anything (design/local-and-ai.md)
@@ -965,6 +975,7 @@ export class TronGame implements Screen {
 
     this.showTouchAction(view);
     this.feelBlasts(view.round);
+    this.feelCountdown(view.round);
     // The seat buttons depend on whether a round is being played
     if (view.round.phase !== this.roomUiPhase) {
       this.roomUiPhase = view.round.phase;
@@ -1016,8 +1027,13 @@ export class TronGame implements Screen {
       for (const d of state.deaths) {
         const name = this.config.players.find(p => p.slotIndex === d.slotIndex)?.nickname ?? d.slotIndex;
         console.info(`[game] ${name} died: ${d.cause}${d.by !== undefined ? ` by slot ${d.by}` : ''} at ${d.x},${d.y}`);
-        this.input?.rumble(d.slotIndex, 250, 1, 250);
+        this.input?.rumble(d.slotIndex, DEATH_EFFECT);
       }
+    }
+    // Pick-ups, shots fired and shots passing near (design/haptics.md)
+    for (let i = 0; i + 1 < (state.feels?.length ?? 0); i += 2) {
+      const effect = FEEL_EFFECTS[state.feels![i + 1]!];
+      if (effect) this.input?.rumble(state.feels![i] as SlotIndex, effect);
     }
 
     // Stop sound loops whenever a round ends or restarts, so that a loop cannot
