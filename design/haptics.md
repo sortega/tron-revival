@@ -23,22 +23,27 @@ Only for players **steered on this machine**, each on their own device:
 |-------|--------------|---------|-------|
 | **Death** | The player who died | 1 / 0.6 for 250 ms | 250 ms |
 | **A bomb goes off nearby** | Every living player within reach of the blast | `strength` / `0.6 × strength` for 400 ms | 60–200 ms by distance |
-| **Picking up an item** | Who picked it up | – / 0.6 for 90 ms | – |
-| **Firing the Uzi** | Who fires | – / 0.5, for as long as it fires | – |
-| **Firing the Glock** | Who fires | 0.6 / – for 90 ms | – |
-| **Firing the shotgun** | Who fires | 1 / – for 160 ms | – |
-| **A shot passes near** | A living player within 30 px of somebody else's bullet or tracer (a team-mate's too), once per shot | 0.5 / – for 100 ms | – |
-| **Countdown** | Every player of this machine, at each number | – / 0.5 for 70 ms | – |
+| **Picking up an item** | Who picked it up | – / 1 for 150 ms | – |
+| **Firing the Uzi** | Who fires | – / 1, for as long as it fires | – |
+| **Firing the Glock** | Who fires | 0.9 / – for 130 ms | – |
+| **Firing the shotgun** | Who fires | 1 / – for 220 ms | – |
+| **A shot passes near** | A living player within 30 px of somebody else's bullet or tracer (a team-mate's too), once per shot | 0.8 / – for 140 ms | – |
+| **Countdown** | Every player of this machine, at each number | – / 1 for 120 ms | – |
+
+The motors are weights on a spindle and need time to get going: on a DualShock 4 the
+first figures (weak motor at 0.5–0.6 for 70–100 ms, strong at 0.5–0.6 for 90–100 ms)
+were not felt, or barely. Hence full strength on the weak motor and longer pulses.
 
 The light events (the last six, 2026-12-13) are for pads only: a phone cannot tell a buzz
 from a thud, and it would shake all the time.
 
 **Reach of a bomb.** The blast kills within 50 px (100 px when two bombs collide). It is
-felt within **twice that: 100 px** (200 px for the double blast), measured the short way
-round the edges, like the blast itself. (It was 4 times, 200 px, until 2026-12-13.)
+felt within **4 times that: 200 px** (400 px for the double blast, more than half of the
+750 × 600 arena), measured the short way round the edges, like the blast itself: a bomb
+by the left edge is felt by a player by the right one.
 
 ```
-reach    = 100 × (1 for a bomb, 2 for two bombs colliding)
+reach    = 200 × (1 for a bomb, 2 for two bombs colliding)
 strength = 1 − 0.7 × distance / reach        (1 at the centre, 0.3 at the edge of the reach)
 ```
 
@@ -62,7 +67,7 @@ The simulation tells them, as it tells deaths: a frame carries `feels`, a flat l
 for human players only, at most one of a kind per player and frame; it travels in the
 game stream when there is any. A guest cannot work them out from what it sees: shots
 arrive without their owner. The Uzi, which fires on every tick, is told every 5th tick
-(its 100 ms buzz covers the gap). A shot is "near" once per shot and player.
+(its 120 ms buzz covers the gap). A shot is "near" once per shot and player.
 
 The countdown needs nothing: the game screen pulses when the number shown changes.
 

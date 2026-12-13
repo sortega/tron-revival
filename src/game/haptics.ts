@@ -4,7 +4,7 @@ import type { Explosion } from '../types/game';
 import { PLAY_HEIGHT, PLAY_WIDTH } from './constants';
 
 const BOMB_SCALE = 2;          // `Explosion.scale` of a bomb; two bombs colliding have twice that
-const BLAST_REACH = 100;       // Pixels within which a single bomb is felt: twice its radius
+const BLAST_REACH = 200;       // Pixels within which a single bomb is felt: 4 times its radius
 const EDGE_STRENGTH = 0.3;     // Strength at the edge of the reach
 
 // The light events the simulation tells, per player (`feels` of a frame)
@@ -22,13 +22,13 @@ export const UZI_FEEL_TICKS = 5;
 export interface RumbleEffect { ms: number; strong: number; weak: number; phoneMs?: number }
 
 export const DEATH_EFFECT: RumbleEffect = { ms: 250, strong: 1, weak: 0.6, phoneMs: 250 };
-export const COUNTDOWN_EFFECT: RumbleEffect = { ms: 70, strong: 0, weak: 0.5 };
+export const COUNTDOWN_EFFECT: RumbleEffect = { ms: 120, strong: 0, weak: 1 };
 export const FEEL_EFFECTS: readonly RumbleEffect[] = [
-  { ms: 90, strong: 0, weak: 0.6 },    // FEEL_PICKUP
-  { ms: 100, strong: 0, weak: 0.5 },   // FEEL_UZI
-  { ms: 90, strong: 0.6, weak: 0 },    // FEEL_GLOCK
-  { ms: 160, strong: 1, weak: 0 },     // FEEL_SHOTGUN
-  { ms: 100, strong: 0.5, weak: 0 },   // FEEL_NEAR
+  { ms: 150, strong: 0, weak: 1 },     // FEEL_PICKUP
+  { ms: 120, strong: 0, weak: 1 },     // FEEL_UZI
+  { ms: 130, strong: 0.9, weak: 0 },   // FEEL_GLOCK
+  { ms: 220, strong: 1, weak: 0 },     // FEEL_SHOTGUN
+  { ms: 140, strong: 0.8, weak: 0 },   // FEEL_NEAR
 ];
 
 /** What a bomb felt at `strength` plays */

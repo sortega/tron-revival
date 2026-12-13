@@ -8,20 +8,26 @@ const glock = (x: number, y: number): Explosion => ({ id: 0, x, y, frame: 0 });
 describe('feeling a bomb', () => {
   it('is strongest at the centre, weak at the edge of the reach, nothing beyond', () => {
     expect(blastStrength(300, 300, bomb(300, 300))).toBe(1);
-    expect(blastStrength(350, 300, bomb(300, 300))).toBeCloseTo(0.65);
-    expect(blastStrength(399, 300, bomb(300, 300))).toBeCloseTo(0.3, 1);
-    expect(blastStrength(400, 300, bomb(300, 300))).toBe(0);
-    expect(blastStrength(300, 410, bomb(300, 300))).toBe(0);
+    expect(blastStrength(400, 300, bomb(300, 300))).toBeCloseTo(0.65);
+    expect(blastStrength(499, 300, bomb(300, 300))).toBeCloseTo(0.3, 1);
+    expect(blastStrength(500, 300, bomb(300, 300))).toBe(0);
+    expect(blastStrength(300, 520, bomb(300, 300))).toBe(0);
   });
 
-  it('reaches across the edges of the arena', () => {
-    expect(blastStrength(740, 300, bomb(10, 300))).toBeCloseTo(1 - 0.7 * 20 / 100);
-    expect(blastStrength(300, 590, bomb(300, 20))).toBeCloseTo(1 - 0.7 * 30 / 100);
+  it('reaches across the edges of the arena, the short way round', () => {
+    expect(blastStrength(740, 300, bomb(10, 300))).toBeCloseTo(1 - 0.7 * 20 / 200);
+    expect(blastStrength(300, 590, bomb(300, 20))).toBeCloseTo(1 - 0.7 * 30 / 200);
+    // Across a corner: 30 px one way and 40 the other, 50 px away
+    expect(blastStrength(735, 580, bomb(15, 20))).toBeCloseTo(1 - 0.7 * 50 / 200);
+    // 190 px across the edge is felt; the same pair is 560 px apart the long way
+    expect(blastStrength(655, 300, bomb(95, 300))).toBeGreaterThan(0);
   });
 
   it('reaches twice as far when two bombs collide', () => {
-    expect(blastStrength(450, 300, bomb(300, 300, 4))).toBeCloseTo(1 - 0.7 * 150 / 200);
-    expect(blastStrength(450, 300, bomb(300, 300))).toBe(0);
+    expect(blastStrength(600, 300, bomb(300, 300, 4))).toBeCloseTo(1 - 0.7 * 300 / 400);
+    expect(blastStrength(600, 300, bomb(300, 300))).toBe(0);
+    // More than half the arena: still the short way round
+    expect(blastStrength(700, 300, bomb(50, 300, 4))).toBeCloseTo(1 - 0.7 * 100 / 400);
   });
 
   it('ignores the small explosions', () => {
