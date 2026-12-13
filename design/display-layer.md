@@ -191,6 +191,7 @@ What assumed black, and what was done:
 | Item sprites with a white box | sprite atlas | untouched; they would look pasted on a light level |
 | Door sprites have black recesses | `doors.png` | only on `portals`, whose background is black; left as is |
 | Countdown / summary overlays | 50 % black veil | fine on any background |
+| Summary between rounds | a darker patch behind the scores (2026-12-13) | over the veil, an ellipse of 80 % black centred on the table that fades to nothing towards its edge, so there is no border to see: the scores read well over trails and light levels (`drawWaitingReadyOverlay`) |
 | White flash (over the arena only), side panel | opaque | unaffected |
 
 ## Contrast

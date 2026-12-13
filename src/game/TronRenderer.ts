@@ -1011,6 +1011,18 @@ export class TronRenderer {
     // Lighter overlay
     this.ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
     this.ctx.fillRect(0, 0, PLAY_WIDTH, CANVAS_HEIGHT);
+    // A darker patch behind the scores, fading out so it has no edge (design/display-layer.md)
+    this.ctx.save();
+    this.ctx.translate(PLAY_WIDTH / 2, CANVAS_HEIGHT / 2 + 20);
+    this.ctx.scale(PLAY_WIDTH * 0.62, CANVAS_HEIGHT * 0.52);
+    const patch = this.ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    patch.addColorStop(0, 'rgba(0, 0, 0, 0.8)');
+    patch.addColorStop(0.55, 'rgba(0, 0, 0, 0.8)');
+    patch.addColorStop(0.8, 'rgba(0, 0, 0, 0.35)');
+    patch.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    this.ctx.fillStyle = patch;
+    this.ctx.fillRect(-1, -1, 2, 2);
+    this.ctx.restore();
 
     // Title - show round number
     this.ctx.fillStyle = '#0ff';
