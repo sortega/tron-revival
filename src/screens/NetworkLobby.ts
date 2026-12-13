@@ -343,7 +343,7 @@ export class NetworkLobby implements Screen {
       action.innerHTML = `
         <button id="startGameBtn" class="ui-start" ${canStart ? '' : 'disabled'}>
           ${t('setup.start')}
-          ${canStart ? '' : `<small>(${t(gameMode === 'team' ? 'lobby.needsFour' : 'lobby.needsTwo')})</small>`}
+          ${canStart ? '' : `<small>(${t(gameMode === 'team' ? 'lobby.needsThree' : 'lobby.needsTwo')})</small>`}
         </button>`;
     } else {
       action.innerHTML = `<div class="ui-banner">${t('lobby.waitingHost')}</div>`;

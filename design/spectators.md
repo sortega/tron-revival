@@ -75,8 +75,8 @@ Applied by the host when a round is about to start, in this order:
 2. Queued spectators, first come first served, each take: a **free seat**; otherwise the
    seat of a **bot** (humans replace bots); otherwise they keep waiting. Nobody ever
    displaces a human. At most 4 play.
-3. If the game would fall below its minimum (4 in team mode, 2 in free-for-all), free seats
-   are filled with `normal` bots, so a team game stays 2 vs 2 when somebody leaves.
+3. If the game would fall below its minimum (3 in team mode, 2 in free-for-all), free seats
+   are filled with `normal` bots, so a team game never has fewer than two against one.
 
 Seat numbers decide colours and, in team mode, the team (slots 0/2 vs 1/3): a newcomer gets
 the team of the seat that was free or held by the replaced bot, so teams stay balanced by

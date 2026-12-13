@@ -100,9 +100,10 @@ describe('game configuration', () => {
     slots: [{ userId: 'host', name: 'H' }, { ai: 'normal', name: 'Green Bot' }, null, { userId: 'ann', name: 'A' }],
   };
 
-  it('requires 2 players for FFA and 4 for teams', () => {
+  it('requires 2 players for FFA and 3 for teams', () => {
     expect(canStart(room)).toBe(true);
-    expect(canStart({ ...room, gameMode: 'team' })).toBe(false);
+    expect(canStart({ ...room, gameMode: 'team' })).toBe(true);
+    expect(canStart({ ...room, gameMode: 'team', slots: [room.slots[0]!, null, null, room.slots[3]!] })).toBe(false);
     expect(canStart({ ...room, slots: [room.slots[0]!, null, null, null] })).toBe(false);
   });
 
@@ -220,8 +221,10 @@ describe('spectators', () => {
       const ffa = inGame({ host: {}, ann: {} });
       expect(ids(planNextRound(ffa, profiles({ host: {}, ann: { want: null } })))).toEqual(['host', 'bot:normal', null, null]);
       const team = inGame({ host: {}, ann: {}, bob: {}, cat: {} }, 'team');
-      const next = planNextRound(team, profiles({ host: {}, ann: {}, bob: { want: null }, cat: {} }));
-      expect(ids(next)).toEqual(['host', 'ann', 'bot:normal', 'cat']);
+      // A team game goes on with three, and gets a bot when it falls to two
+      expect(ids(planNextRound(team, profiles({ host: {}, ann: {}, bob: { want: null }, cat: {} })))).toEqual(['host', 'ann', null, 'cat']);
+      const next = planNextRound(team, profiles({ host: {}, ann: {}, bob: { want: null }, cat: { want: null } }));
+      expect(ids(next)).toEqual(['host', 'ann', 'bot:normal', null]);
       expect(next[2]!.name).toBe('Purple Bot');
       // With somebody waiting, the newcomer takes that team seat instead
       const present = profiles({ host: {}, ann: {}, bob: { want: null }, cat: {}, zoe: { joinNext: true } });

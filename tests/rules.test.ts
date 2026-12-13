@@ -332,6 +332,26 @@ describe('team scoring', () => {
     expect(game.roundWinner).toBe(2);
   });
 
+  it('two against one: the round ends when the lone player falls, or both of the pair', () => {
+    // Three players sit in slots 0, 1, 2: Purple is the pair, Brown plays alone
+    const pairWins = makeGame(3, 1, { mode: 'team' });
+    skipCountdown(pairWins);
+    pairWins.players[1]!.kill();
+    pairWins.tick(new Map());
+    expect(pairWins.phase).toBe('waiting_ready');
+    expect(scores(pairWins)).toEqual([1, 0, 1, 0]);
+
+    const loneWins = makeGame(3, 1, { mode: 'team' });
+    skipCountdown(loneWins);
+    loneWins.players[0]!.kill();
+    loneWins.tick(new Map());
+    expect(loneWins.phase).toBe('playing');
+    loneWins.players[2]!.kill();
+    loneWins.tick(new Map());
+    expect(loneWins.phase).toBe('waiting_ready');
+    expect(scores(loneWins)).toEqual([0, 1, 0, 0]);
+  });
+
   it('the Slow weapon slows the other team, not a team-mate', () => {
     const game = team();
     game.players[0]!.equipWeapon('slow', undefined, 700);

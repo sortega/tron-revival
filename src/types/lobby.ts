@@ -110,13 +110,13 @@ export function getFilledSlotCount(state: LobbyState): number {
   return state.slots.filter(s => s.peerId !== null).length;
 }
 
+/** Fewest players of a game: two, or three in team mode (two against one; design/teams.md) */
+export function minPlayers(gameMode: GameMode): number {
+  return gameMode === 'team' ? 3 : 2;
+}
+
 export function canStartGame(state: LobbyState): boolean {
-  const filled = getFilledSlotCount(state);
-  if (state.gameMode === 'ffa') {
-    return filled >= 2;
-  }
-  // Team mode requires all 4 slots
-  return filled === 4;
+  return getFilledSlotCount(state) >= minPlayers(state.gameMode);
 }
 
 export function findFirstOpenSlot(state: LobbyState): SlotIndex | null {

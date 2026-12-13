@@ -129,7 +129,7 @@ export class LocalSetup implements Screen {
             <div class="setup-start ui-sticky">
               <button id="startBtn" class="ui-start" ${canStart ? '' : 'disabled'}>
                 ${t('setup.start')}
-                ${canStart ? '' : `<small>(${t(setup.gameMode === 'team' ? 'local.needsFour' : 'local.needsTwo')})</small>`}
+                ${canStart ? '' : `<small>(${t(setup.gameMode === 'team' ? 'local.needsThree' : 'local.needsTwo')})</small>`}
               </button>
             </div>
             <button id="backBtn" class="ui-btn ui-btn-red ui-btn-wide">${t('common.back')}</button>

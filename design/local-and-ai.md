@@ -177,7 +177,7 @@ Main menu → **LOCAL GAME** opens a setup screen:
   what the game shows everywhere a nickname goes: the countdown sign, the table between
   rounds, "bombed by Ana". Under the name field, on a line of its own, are the keys and
   the gamepads of that player.
-- Game mode: FFA (≥ 2 active slots) or Teams (all 4 slots active).
+- Game mode: FFA (≥ 2 active slots) or Teams (≥ 3 active slots, [teams.md](./teams.md)).
 - Levels: every level in turn, one level, or **a chosen few** played in turn (in the order
   of the level list). The picker is one chip per level plus ALL: with all on, tapping a
   level means "only this one"; after that a tap adds or removes a level (the last one

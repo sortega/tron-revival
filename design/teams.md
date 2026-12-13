@@ -1,7 +1,19 @@
 # Team Mode
 
-Two teams of two: **Purple** (slots 0 and 2) and **Brown** (slots 1 and 3), as the
-original's *Violetas* and *Marrones*. Team-mates share a trail colour.
+Two teams: **Purple** (slots 0 and 2) and **Brown** (slots 1 and 3), as the
+original's *Violetas* and *Marrones*. Team-mates share a trail colour. The mode is called
+**Teams** (`EQUIPOS` in Spanish; it was "2 vs 2" there until 2026-12-13).
+
+## How many players
+
+A team game needs **at least three** players (it needed all four until 2026-12-13): with
+three, one team has two members and the other plays alone, in whichever seats were taken —
+any three seats leave somebody in each team. Nothing else changes for the short-handed
+team: same rules, same scoring, so the pair can earn 2 a round and the lone player 1.
+The minimum is `minPlayers(gameMode)` in `src/types/lobby.ts`, used by the local set-up,
+the lobby and the between-rounds bot fill ([spectators.md](./spectators.md)): a network
+team game that falls to two gets a bot in the first free seat, which never leaves a
+team empty.
 
 ## Rounds and score
 
@@ -46,4 +58,5 @@ score is derived from it wherever it is shown.
 
 `tests/rules.test.ts`: a team that wins with both members alive scores 2, with one alive 1
 (and only the survivor gets the win, and the cup); a draw scores nothing. The Slow weapon slows the other
-team and not a team-mate.
+team and not a team-mate. `tests/session.test.ts` and `tests/room.test.ts`: three players can
+start a team game, two cannot; a team game that falls to two is filled up to three.

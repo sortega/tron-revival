@@ -3,7 +3,7 @@
 import { t } from '../i18n';
 import type { MessageKey } from '../i18n';
 import type { GameMode, LevelMode, SlotIndex } from '../types/lobby';
-import { getSlotColor, getSlotColorName } from '../types/lobby';
+import { getSlotColor, getSlotColorName, minPlayers } from '../types/lobby';
 import type { BotDifficulty, ControlScheme, GameConfig, GamePlayer } from '../types/game';
 import { SHARED_SCHEMES } from './input/controlSchemes';
 import { sanitizeName } from '../network/roomLogic';
@@ -48,7 +48,7 @@ export function assignSchemes(slots: readonly LocalSlotKind[]): Map<SlotIndex, C
 
 export function canStartLocal(setup: LocalSetupState): boolean {
   const active = setup.slots.filter(k => k !== 'off').length;
-  return setup.gameMode === 'team' ? active === 4 : active >= 2;
+  return active >= minPlayers(setup.gameMode);
 }
 
 /** What a human in a slot is called when they give no name: the slot's colour. */

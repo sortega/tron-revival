@@ -67,7 +67,8 @@ describe('local setup', () => {
   it('validates player counts per mode', () => {
     expect(canStartLocal({ slots: ['human', 'off', 'off', 'off'], gameMode: 'ffa', levelMode: 'cycle' })).toBe(false);
     expect(canStartLocal({ slots: ['human', 'ai-hard', 'off', 'off'], gameMode: 'ffa', levelMode: 'cycle' })).toBe(true);
-    expect(canStartLocal({ slots: ['human', 'ai-hard', 'ai-easy', 'off'], gameMode: 'team', levelMode: 'cycle' })).toBe(false);
+    expect(canStartLocal({ slots: ['human', 'ai-hard', 'ai-easy', 'off'], gameMode: 'team', levelMode: 'cycle' })).toBe(true);
+    expect(canStartLocal({ slots: ['human', 'ai-hard', 'off', 'off'], gameMode: 'team', levelMode: 'cycle' })).toBe(false);
   });
 
   it('calls humans by the name they gave, and by the colour of the slot otherwise', () => {

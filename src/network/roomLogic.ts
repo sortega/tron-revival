@@ -3,7 +3,7 @@
 
 import { t } from '../i18n';
 import type { GameMode, LevelMode, LobbyState, PlayerSlot, SlotIndex, Spectator } from '../types/lobby';
-import { aiPeerId, createEmptySlot, getSlotColor, getSlotColorName } from '../types/lobby';
+import { aiPeerId, createEmptySlot, getSlotColor, getSlotColorName, minPlayers } from '../types/lobby';
 import type { BotDifficulty, ControlScheme, GameConfig, GamePlayer, PlayerControl } from '../types/game';
 import { SHARED_SCHEMES } from '../game/input/controlSchemes';
 
@@ -231,7 +231,7 @@ export function planNextRound(
     slots[target] = { userId, name: sanitizeName(profile!.name) };
   }
 
-  const minimum = room.gameMode === 'team' ? 4 : 2;
+  const minimum = minPlayers(room.gameMode);
   for (let filled = slots.filter(Boolean).length; filled < minimum; filled++) {
     const free = slots.findIndex(s => s === null);
     slots[free] = { ai: 'normal', name: botName(room.gameMode, free as SlotIndex) };
@@ -290,7 +290,7 @@ export function filledSlots(room: SharedRoom): number {
 
 export function canStart(room: SharedRoom): boolean {
   const filled = filledSlots(room);
-  return room.gameMode === 'team' ? filled === 4 : filled >= 2;
+  return filled >= minPlayers(room.gameMode);
 }
 
 export function botName(mode: GameMode, slot: SlotIndex): string {
