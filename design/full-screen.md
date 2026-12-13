@@ -22,9 +22,12 @@ screen, or on iOS explains "Add to Home Screen".)
   back to the lobby or the menu, the join code and its QR, a spectator's "play next
   round". Everything needed to play is in the picture (ready is the action key).
 - Leaving the game screen leaves full screen, since the picture is gone.
-- No key for it: every letter is somebody's steering key when four share a keyboard. F11
-  remains the browser's own full screen, which the game does not notice (it shows the
-  whole page).
+- **The F key** does what the button does, in and out (2026-12-13), as in video players.
+  No control scheme uses F (they take the arrows, Space, W A D, I J L and the numeric
+  pad), and it is ignored while typing in a field, with Ctrl, Cmd or Alt (the browser's
+  find) and when held down. The button's tooltip names it. F used to show the FPS
+  counter, a debugging aid: that is now **Shift+F**. F11 remains the browser's own full
+  screen, which the game does not notice (it shows the whole page).
 - The button is not there in a browser without the Fullscreen API.
 
 ## The screen stays on

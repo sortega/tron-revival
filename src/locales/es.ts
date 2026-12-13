@@ -157,7 +157,7 @@ export const es: Messages = {
   'game.muted': '🔇 MUDO',
   'game.fullscreen': '⛶ PANTALLA COMPLETA',
   'game.exitFullscreen': '⛶ SALIR DE PANTALLA COMPLETA',
-  'game.fullscreenTitle': 'Solo el juego, en toda la pantalla (Escape para salir)',
+  'game.fullscreenTitle': 'Solo el juego, en toda la pantalla: tecla F (F o Escape para salir)',
   'game.lobby': 'SALA',
   'game.lobbyTitle': 'Mandar a todos de vuelta a la sala',
   'game.backToMenu': 'PUERTA',

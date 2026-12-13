@@ -84,6 +84,19 @@ try {
   const after = await picture();
   check('back to its size on leaving full screen', after.w === before.w && after.h === before.h && after.label === '⛶ FULL SCREEN', JSON.stringify(after));
 
+  // The F key does the same, in and out; Shift+F (the FPS counter) and Ctrl+F do not
+  await page.keyboard.press('Shift+KeyF');
+  await page.keyboard.press('Control+KeyF');
+  await sleep(300);
+  const untouched = await page.evaluate(() => !document.fullscreenElement);
+  await page.keyboard.press('Shift+KeyF');
+  await page.keyboard.press('KeyF');
+  await page.waitForFunction(() => document.fullscreenElement?.id === 'gameCanvas', null, { timeout: 5000 }).catch(() => {});
+  const byKey = await page.evaluate(() => document.fullscreenElement?.id ?? null);
+  await page.keyboard.press('KeyF');
+  await page.waitForFunction(() => !document.fullscreenElement, null, { timeout: 5000 }).catch(() => {});
+  check('the F key enters and leaves full screen, alone', untouched && byKey === 'gameCanvas' && await page.evaluate(() => !document.fullscreenElement), `${untouched} ${byKey}`);
+
   // Leaving the game from full screen
   await page.click('#fullscreenBtn');
   await page.waitForFunction(() => document.fullscreenElement);

@@ -255,12 +255,18 @@ export class TronGame implements Screen {
       }
     });
 
-    // FPS toggle with 'f' key
+    // F: full screen on a desktop (design/full-screen.md). Shift+F: the FPS counter
     this.fpsKeyHandler = (e: KeyboardEvent) => {
-      if (e.code === 'KeyF') {
-        this.showFps = !this.showFps;
-        this.dirty = true;
-        localStorage.setItem('showFps', this.showFps ? 'true' : 'false');
+      const typing = e.target instanceof HTMLElement && e.target.closest('input, textarea, select, [contenteditable]');
+      if (e.code === 'KeyF' && !typing && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (e.shiftKey) {
+          this.showFps = !this.showFps;
+          this.dirty = true;
+          localStorage.setItem('showFps', this.showFps ? 'true' : 'false');
+        } else if (!isTouchDevice() && fullscreenSupported()) {
+          const picture = document.getElementById('gameCanvas');
+          if (picture) toggleFullscreen(picture);
+        }
       }
       if (e.code === 'Space') this.watcherHolds = true;
     };

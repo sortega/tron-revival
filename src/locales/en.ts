@@ -154,7 +154,7 @@ export const en = {
   'game.muted': '🔇 MUTED',
   'game.fullscreen': '⛶ FULL SCREEN',
   'game.exitFullscreen': '⛶ EXIT FULL SCREEN',
-  'game.fullscreenTitle': 'The game alone on the whole screen (Escape to leave)',
+  'game.fullscreenTitle': 'The game alone on the whole screen: F key (F or Escape to leave)',
   'game.lobby': 'LOBBY',
   'game.lobbyTitle': 'Send everyone back to the lobby',
   'game.backToMenu': 'BACK TO MENU',
