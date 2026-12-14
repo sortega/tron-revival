@@ -1,5 +1,6 @@
 // TronRenderer - Canvas rendering for the Tron game
 
+import { DeathReplays, REPLAY_SIZE, framesAt } from './deathReplays';
 import { t, t as i18n } from '../i18n';
 import { FULLSCREEN_EVENTS, fullscreenElement } from '../util/screen';
 import { decodePng } from './png';
@@ -69,6 +70,13 @@ export class TronRenderer {
 
   // Ridiculous death display - slots that died ridiculously this round
   private ridiculousDeathSlots: Set<SlotIndex> = new Set();
+  // How each player died, recorded from this canvas (design/death-replays.md)
+  private readonly replays = new DeathReplays<HTMLCanvasElement>(PLAY_WIDTH, PLAY_HEIGHT, (size) => {
+    const image = document.createElement('canvas');
+    image.width = size;
+    image.height = size;
+    return { image, ctx: image.getContext('2d')! };
+  });
 
   // Why each player died this round (shown on the round summary)
   private deathCauses: Map<SlotIndex, { cause: DeathCause; by?: number }> = new Map();
@@ -298,6 +306,13 @@ export class TronRenderer {
     // Nothing but the arena behind the main menu
     if (this.backdrop) return;
 
+    // The arena as it is now, for the replays of who dies (design/death-replays.md)
+    if (round.phase !== 'countdown') {
+      this.replays.record(this.canvas, round.players.map(p => ({
+        slotIndex: p.slotIndex, x: Math.floor(p.x / 1000), y: Math.floor(p.y / 1000), alive: p.alive,
+      })), round.phase === 'playing', performance.now());
+    }
+
     // Draw status panel
     this.renderStatusPanel(round.players, match.gameMode);
 
@@ -430,6 +445,7 @@ export class TronRenderer {
   clearTrails(): void {
     this.paths.reset();
     this.ridiculousDeathSlots.clear();
+    this.replays.reset();
     this.deathCauses.clear();
     this.colorBlindnessFrames = 0;
     this.whiteFlashFrames = 0;
@@ -463,6 +479,17 @@ export class TronRenderer {
     const trailColors = new Set(this.players.map(p => p.color.toLowerCase()));
     this.display.paintSnapshot(arena, color => trailColors.has(color.toLowerCase()));
     this.display.loadSmoothLines(smoothLines);
+  }
+
+  /** For tests: the replays there are, and how much of each's last frame is not black */
+  replaySummary(): { slot: number; frames: number; lit: number }[] {
+    return this.replays.replays().map((replay) => {
+      const last = replay.frames[replay.frames.length - 1]!.canvas.image;
+      const pixels = last.getContext('2d')!.getImageData(0, 0, last.width, last.height).data;
+      let lit = 0;
+      for (let i = 0; i < pixels.length; i += 4) if (pixels[i]! + pixels[i + 1]! + pixels[i + 2]! > 60) lit++;
+      return { slot: replay.slot, frames: replay.frames.length, lit };
+    });
   }
 
   // Remember why a player died, to show it on the round summary
@@ -1031,12 +1058,15 @@ export class TronRenderer {
     this.ctx.textBaseline = 'middle';
     const title = match.currentRound > 1 ? t('round.title', { n: match.currentRound }) : t('round.getReady');
     const team = match.gameMode === 'team';
+    // With replays under the table, everything moves up to make room
+    const replays = this.replays.replays();
+    const mid = CANVAS_HEIGHT / 2 - (replays.length > 0 ? 70 : 0);
     // In team mode the team scores are the headline, and the table moves down
     const shift = team ? 35 : 0;
-    this.ctx.fillText(title, PLAY_WIDTH / 2, CANVAS_HEIGHT / 2 - 100 - shift);
+    this.ctx.fillText(title, PLAY_WIDTH / 2, mid - 100 - shift);
     const teamScores = [0, 1].map(t =>
       this.players.reduce((sum, p) => sum + (p.slotIndex % 2 === t ? match.scores[p.slotIndex] || 0 : 0), 0));
-    if (team) this.drawTeamScores(teamScores, roundWinner, CANVAS_HEIGHT / 2 - 45 - shift);
+    if (team) this.drawTeamScores(teamScores, roundWinner, mid - 45 - shift);
 
     // Column positions - more room for nicknames
     const winsX = PLAY_WIDTH / 2 - 200;
@@ -1049,7 +1079,7 @@ export class TronRenderer {
     this.ctx.fillStyle = '#888';
     this.ctx.font = 'bold 14px monospace';
     this.ctx.textBaseline = 'alphabetic';
-    const headerY = CANVAS_HEIGHT / 2 - 55 + shift;
+    const headerY = mid - 55 + shift;
     this.ctx.textAlign = 'right';
     this.ctx.fillText(t('round.wins'), winsX, headerY);
     this.ctx.fillText(t('round.mr'), mrX, headerY);
@@ -1057,7 +1087,7 @@ export class TronRenderer {
     this.ctx.fillText(t('round.player'), nicknameX, headerY);
 
     // Player scores and ready status
-    const startY = CANVAS_HEIGHT / 2 - 30 + shift;
+    const startY = mid - 30 + shift;
 
     // Sort players by score (descending), then by ridiculous deaths (ascending) to break ties
     // In team mode: grouped by team, the leading team first
@@ -1140,6 +1170,35 @@ export class TronRenderer {
     this.ctx.fillText(match.forcing !== undefined ? t('round.forcing', { n: match.forcing })
       : t(roundWinner === null ? 'round.pressFirst' : 'round.pressAgain'), PLAY_WIDTH / 2, instructionY);
 
+    // How those who died did, in the order they died (design/death-replays.md)
+    const GAP = 14;
+    const replaysY = instructionY + 20;
+    const images = framesAt(replays, performance.now());
+    replays.forEach((replay, i) => {
+      const x = Math.round(PLAY_WIDTH / 2 - (replays.length * (REPLAY_SIZE + GAP) - GAP) / 2 + i * (REPLAY_SIZE + GAP));
+      this.ctx.drawImage(images[i]!, x, replaysY);
+      if (this.ridiculousDeathSlots.has(replay.slot as SlotIndex)) {
+        // Written up the left side, in red
+        this.ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+        this.ctx.fillRect(x, replaysY, 14, REPLAY_SIZE);
+        this.ctx.save();
+        this.ctx.translate(x + 7, replaysY + REPLAY_SIZE / 2);
+        this.ctx.rotate(-Math.PI / 2);
+        this.ctx.fillStyle = '#f33';
+        this.ctx.font = 'bold 10px monospace';
+        this.ctx.textAlign = 'center';
+        this.ctx.textBaseline = 'middle';
+        this.ctx.fillText(t('round.ridiculous'), 0, 0, REPLAY_SIZE - 4);
+        this.ctx.restore();
+      }
+      this.ctx.strokeStyle = this.players.find(p => p.slotIndex === replay.slot)?.color ?? '#888';
+      this.ctx.lineWidth = 2;
+      this.ctx.strokeRect(x - 1, replaysY - 1, REPLAY_SIZE + 2, REPLAY_SIZE + 2);
+    });
+    this.ctx.textAlign = 'center';
+    this.ctx.textBaseline = 'alphabetic';
+    const audienceY = replays.length > 0 ? replaysY + REPLAY_SIZE + 24 : instructionY + 30;
+
     // Spectators, and who changes seats when the next round starts (design/spectators.md)
     const audience = this.audience;
     if (audience) {
@@ -1159,7 +1218,7 @@ export class TronRenderer {
       this.ctx.font = '14px monospace';
       lines.forEach((line, i) => {
         this.ctx.fillStyle = line.color;
-        this.ctx.fillText(line.text, PLAY_WIDTH / 2, instructionY + 30 + i * 20, PLAY_WIDTH - 40);
+        this.ctx.fillText(line.text, PLAY_WIDTH / 2, audienceY + i * 20, PLAY_WIDTH - 40);
       });
     }
   }

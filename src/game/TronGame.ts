@@ -309,6 +309,8 @@ export class TronGame implements Screen {
       inWorker: () => (this.session as { inWorker?: boolean }).inWorker === true,
       ...(perf && { perf: perfDump, session: this.session }),
       audience: () => this.options.room?.audience() ?? null,
+      /** The replays on show between rounds (design/death-replays.md) */
+      replays: () => this.renderer?.replaySummary() ?? [],
     };
 
     this.ticker = new Ticker(

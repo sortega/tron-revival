@@ -210,6 +210,7 @@ export const en = {
   'round.waiting': 'waiting...',
   'round.pressFirst': 'Press ACTION when ready',       // Before the first round
   'round.pressAgain': 'Press ACTION when ready',       // After a round
+  'round.ridiculous': 'RIDICULOUS DEATH',              // Up the side of the replay of one
   'round.forcing': 'Forcing new round in {n}s',        // Action kept pressed by the host
   'round.and': '{a} and {b}',
   'round.watching': '👁 {n} watching',
