@@ -95,7 +95,7 @@ tron-revival/
 
 ## 📚 Documentation
 
-- [CLAUDE.md](./CLAUDE.md) - Development methodology
+- [AGENTS.md](./AGENTS.md) - Development methodology
 - [design/architecture.md](./design/architecture.md) - Technical architecture
 - [design/networking.md](./design/networking.md) - Multiplayer: connectivity, lobby, netcode
 - [design/local-and-ai.md](./design/local-and-ai.md) - Local play, sessions and AI players

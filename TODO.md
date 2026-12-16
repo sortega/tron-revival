@@ -2,7 +2,7 @@
 
 What is left to do. Finished work is not listed here once it is described in `design/`
 (and it is all in the git history); a ticked item is one that is done but written down
-nowhere else. Design docs are updated *before* the code for each feature (see CLAUDE.md).
+nowhere else. Design docs are updated *before* the code for each feature (see AGENTS.md).
 
 Legend: `[ ]` todo · `[x]` done, not documented elsewhere · **bold** = needs the owner or
 a real device

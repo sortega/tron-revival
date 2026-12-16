@@ -1,7 +1,7 @@
 # Ideas: improving Teratron Revival without losing Teratron
 
 Research document (November 2026, base `revival-2026` @ `9dcb2b6`). It proposes; it does not
-specify. Per `CLAUDE.md`, anything green-lit here still needs its own design doc in `design/`
+specify. Per `AGENTS.md`, anything green-lit here still needs its own design doc in `design/`
 before code.
 
 **Status (16 November 2026).** Written against `9dcb2b6`; the code has moved since. Already
