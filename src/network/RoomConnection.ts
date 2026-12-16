@@ -18,9 +18,9 @@ import {
 } from './roomLogic';
 import {
   acceptedRounds, clampStage, closeStage, createTournament, endTournament, foldReports, participants, planTableRound,
-  startStage, tableOfUser, userOf, validTournament,
+  startStage, tableOfUser, userOf, validTournament, addBot, removeBot, setBotLevel, canStartStage, isBot,
 } from '../tournament/tournamentLogic';
-import type { TableReport, Tournament, TournamentTable } from '../tournament/tournamentLogic';
+import type { BotLevel, TableReport, Tournament, TournamentTable } from '../tournament/tournamentLogic';
 import { createRng, randomSeed } from '../game/rng';
 import type { Audience, Profile, SharedRoom, SlotEntry } from './roomLogic';
 export type { Audience } from './roomLogic';
@@ -243,10 +243,30 @@ export class RoomConnection {
     };
   }
 
-  /** Users of a table who are in the room now. */
+  /** Who can play at a table now: its users who are in the room, and its bots. */
   tablePresent(table: TournamentTable): number {
     const present = this.presentUsers();
-    return new Set(table.seats.map(userOf).filter(id => present.has(id))).size;
+    return new Set(table.seats.filter(pid => !isBot(pid)).map(userOf).filter(id => present.has(id))).size +
+      table.seats.filter(isBot).length;
+  }
+
+  /** A stage could start now: two to play, one of them a human. */
+  canStartStage(): boolean {
+    const tournament = this.getTournament();
+    return !!tournament && canStartStage(tournament, this.presentProfiles());
+  }
+
+  /** Organiser: the bots of the tournament. */
+  addTournamentBot(): void {
+    this.changeTournament(t => addBot(t));
+  }
+
+  removeTournamentBot(id: number): void {
+    this.changeTournament(t => removeBot(t, id));
+  }
+
+  setTournamentBotLevel(id: number, level: BotLevel): void {
+    this.changeTournament(t => setBotLevel(t, id, level));
   }
 
   private presentUsers(): Set<string> {

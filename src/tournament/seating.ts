@@ -11,6 +11,7 @@ export interface SeatingUnit {
   level: number;         // The better of their ratings (for the draw by level)
   touch?: boolean;       // A phone or a tablet: not the first choice to simulate a table
   hostFails?: number;    // Times a table died with this user as its host
+  bot?: boolean;         // A bot: it cannot simulate a table
 }
 
 export interface DrawnTable { hostId: string; seats: string[] }
@@ -52,15 +53,32 @@ function deal(units: readonly SeatingUnit[]): SeatingUnit[][] {
 
 /** Who simulates a table: a computer, somebody who has not failed at it, the organiser */
 export function chooseHost(table: readonly SeatingUnit[], organiserId: string): string {
-  return [...table].sort((a, b) =>
+  return table.filter(u => !u.bot).sort((a, b) =>
     Number(a.touch === true) - Number(b.touch === true) ||
     (a.hostFails ?? 0) - (b.hostFails ?? 0) ||
     Number(b.userId === organiserId) - Number(a.userId === organiserId) ||
     (a.userId < b.userId ? -1 : 1))[0]!.userId;
 }
 
+// A table needs a human to simulate it: a table of bots only swaps one of them for a
+// human of a table with two or more. Tables still without one do not play.
+function withHumans(tables: SeatingUnit[][]): SeatingUnit[][] {
+  const humans = (table: SeatingUnit[]): SeatingUnit[] => table.filter(u => !u.bot);
+  for (const table of tables) {
+    if (humans(table).length > 0) continue;
+    const donor = tables.filter(t => humans(t).filter(u => u.pids.length === 1).length > 0 && humans(t).length >= 2)
+      .sort((a, b) => humans(b).length - humans(a).length)[0];
+    if (!donor) continue;
+    // The lowest single human of the donor for the first bot of this table
+    const human = [...humans(donor)].reverse().find(u => u.pids.length === 1)!;
+    donor[donor.indexOf(human)] = table[0]!;
+    table[0] = human;
+  }
+  return tables.filter(table => humans(table).length > 0);
+}
+
 const toTables = (tables: SeatingUnit[][], organiserId: string): DrawnTable[] =>
-  tables.map(table => ({ hostId: chooseHost(table, organiserId), seats: table.flatMap(u => u.pids) }));
+  withHumans(tables).map(table => ({ hostId: chooseHost(table, organiserId), seats: table.flatMap(u => u.pids) }));
 
 /** The first stage: at random */
 export function drawRandom(units: readonly SeatingUnit[], rng: Rng, organiserId: string): DrawnTable[] {

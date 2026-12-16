@@ -10,7 +10,7 @@ import { PlacementTracker, formatRound, parseRound } from '../src/tournament/pla
 import type { TrackedFrame } from '../src/tournament/placements';
 import {
   acceptedRounds, closeStage, createTournament, endTournament, foldReports, participants, planTableRound,
-  standingsOf, startStage, tableOfUser, validTournament,
+  standingsOf, startStage, tableOfUser, validTournament, addBot, removeBot, setBotLevel, canStartStage, namesLocked, botPid,
 } from '../src/tournament/tournamentLogic';
 import type { ParticipantProfile, Tournament } from '../src/tournament/tournamentLogic';
 
@@ -270,6 +270,74 @@ describe('a tournament', () => {
     expect(again.stage).toBe(1);
     expect(Object.keys(again.players).sort().join('')).toBe('abc');
     expect(Object.values(again.players).every(p => p.rounds === 0 && p.mu === 25)).toBe(true);
+  });
+
+  it('lets names change until the first stage starts, and not after', () => {
+    const setup = createTournament(60_000);
+    expect(namesLocked(setup)).toBe(false);
+    let t = startStage(setup, here('abc', { a: { name: 'Ana' } }), 'a', createRng(1));
+    expect(t.players.a!.name).toBe('Ana');
+    expect(namesLocked(t)).toBe(true);
+    t = closeStage(t);
+    const next = startStage(t, here('abcd', { a: { name: 'Another' }, d: { name: 'Dani' } }), 'a', createRng(1));
+    expect(next.players.a!.name).toBe('Ana');             // Kept
+    expect(next.players.d!.name).toBe('Dani');            // A newcomer brings theirs
+    // After it has ended the names are free again
+    expect(namesLocked(endTournament(closeStage(next)))).toBe(false);
+    const again = startStage(endTournament(closeStage(next)), here('ab', { a: { name: 'Another' } }), 'a', createRng(1));
+    expect(again.players.a!.name).toBe('Another');
+  });
+
+  it('has bots: added and tuned by the organiser, drawn and rated like anybody', () => {
+    let t = addBot(addBot(createTournament(60_000)), 'hard');
+    expect(t.bots).toEqual([{ id: 1, level: 'normal' }, { id: 2, level: 'hard' }]);
+    t = setBotLevel(t, 1, 'easy');
+    expect(removeBot(t, 2).bots).toEqual([{ id: 1, level: 'easy' }]);
+    for (let i = 0; i < 20; i++) t = addBot(t);
+    expect(t.bots).toHaveLength(8);
+    t = { ...t, bots: t.bots!.slice(0, 2) };
+
+    // One human and a bot are enough; bots alone are not
+    expect(canStartStage(t, here('a'))).toBe(true);
+    expect(canStartStage(t, {})).toBe(false);
+    expect(canStartStage(createTournament(), here('a'))).toBe(false);
+
+    const playing = startStage(t, here('abc'), 'a', createRng(2));
+    expect(playing.tables.map(x => x.seats.length)).toEqual([3, 2]);
+    expect(playing.tables.flatMap(x => x.seats)).toEqual(expect.arrayContaining([botPid(1), botPid(2)]));
+    expect(playing.players[botPid(2)]).toMatchObject({ name: 'Bot 2', bot: 'hard', rounds: 0 });
+    // A human simulates every table
+    expect(playing.tables.every(x => !x.hostId.startsWith('ai:') && x.seats.includes(x.hostId))).toBe(true);
+    // No more changes while it is played
+    expect(addBot(playing)).toBe(playing);
+    expect(removeBot(playing, 1)).toBe(playing);
+    // A bot plays every round, whoever is in the room
+    expect(planTableRound({ hostId: 'a', seats: ['a', botPid(1), 'b'], rounds: [] }, new Set(['a']))).toEqual([0, 1]);
+    // And is rated: it won the only round of its table
+    const table = playing.tables.findIndex(x => x.seats.includes(botPid(1)));
+    const seat = playing.tables[table]!.seats.indexOf(botPid(1));
+    const others = playing.tables[table]!.seats.map((_, i) => i).filter(i => i !== seat).join('');
+    const done = closeStage(foldReports(playing, here('abc', { [playing.tables[table]!.hostId]: { report: { stage: 1, table, rounds: [`${seat}|${others}`] } } })));
+    expect(standingsOf(done)[0]).toMatchObject({ pid: botPid(1), wins: 1, bot: 'easy' });
+  });
+
+  it('never leaves a table to the bots alone', () => {
+    // By level the three humans would be together and the four bots at a table of their own
+    const units: SeatingUnit[] = [
+      ...'abc'.split('').map((id, i) => unit(id, { level: 10 - i })),
+      ...[1, 2, 3, 4].map(n => unit(`ai:${n}`, { level: 0, bot: true })),
+    ];
+    const tables = drawByLevel(units, [], 'a');
+    expect(tables.flatMap(x => x.seats)).toHaveLength(7);
+    for (const table of tables) {
+      expect(table.seats.some(pid => !pid.startsWith('ai:'))).toBe(true);
+      expect(table.hostId.startsWith('ai:')).toBe(false);
+    }
+    // More tables than humans: the bots left over sit the stage out
+    const crowd = [unit('a'), ...[1, 2, 3, 4, 5, 6, 7, 8].map(n => unit(`ai:${n}`, { bot: true }))];
+    const few = drawByLevel(crowd, [], 'a');
+    expect(few).toHaveLength(1);
+    expect(few[0]!.hostId).toBe('a');
   });
 
   it('plans a round without the seats of who is not there', () => {

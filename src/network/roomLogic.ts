@@ -6,7 +6,7 @@ import type { GameMode, LevelMode, LobbyState, PlayerSlot, SlotIndex, Spectator 
 import { aiPeerId, createEmptySlot, getSlotColor, getSlotColorName, minPlayers } from '../types/lobby';
 import type { BotDifficulty, ControlScheme, GameConfig, GamePlayer, PlayerControl } from '../types/game';
 import { SHARED_SCHEMES } from '../game/input/controlSchemes';
-import { MAX_TOURNAMENT_USERS, userOf, validTournament } from '../tournament/tournamentLogic';
+import { MAX_TOURNAMENT_USERS, isBot, userOf, validTournament } from '../tournament/tournamentLogic';
 import type { TableReport, Tournament } from '../tournament/tournamentLogic';
 
 /** Per-user state: what a user asks for. Writable only by that user. */
@@ -384,6 +384,19 @@ export function buildTableConfig(room: SharedRoom, tableIndex: number, selfId: s
   const players: GamePlayer[] = [];
   table.seats.forEach((pid, seat) => {
     if (seat > 3 || (seats && !seats.includes(seat))) return;
+    if (isBot(pid)) {
+      // Played by the machine that simulates the table; just another player for the rest
+      const level = tournament.bots?.find(b => `ai:${b.id}` === pid)?.level ?? tournament.players[pid]?.bot ?? 'normal';
+      players.push({
+        slotIndex: seat as SlotIndex,
+        nickname: sanitizeName(tournament.players[pid]?.name, 'Bot'),
+        color: getSlotColor('ffa', seat as SlotIndex),
+        control: table.hostId === selfId ? { type: 'ai', difficulty: level } : { type: 'remote' },
+        owner: 'ai',
+        bot: level,
+      });
+      return;
+    }
     const owner = userOf(pid);
     const guest = Number(pid.split('#')[1]);
     players.push({

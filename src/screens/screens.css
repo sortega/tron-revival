@@ -386,3 +386,6 @@ body:has(.menu-background) .menu-stage::before {
 .tour-table .tour-mine td { color: #0ff; }
 .tour-table .tour-mine .tour-rating { color: #ff0; }
 .tour-table .tour-gone td { color: #555; }
+.lobby-modes .ui-toggle { padding-left: 0.2rem; padding-right: 0.2rem; font-size: 0.8rem; white-space: nowrap; }
+.tour-name-input { flex: 1 1 auto; width: 0; min-width: 5rem; padding: 0.25rem 0.4rem; }
+.tour-bot-level { padding: 0.2rem; font-size: 0.8rem; flex: none; }

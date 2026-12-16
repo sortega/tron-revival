@@ -5,9 +5,9 @@
 export const en = {
   // --- General ---
   // --- Tournaments (design/tournaments.md) ---
-  'tournament.label': 'Tournament:',
-  'tournament.off': 'OFF',
-  'tournament.on': 'ON',
+  'tournament.mode': 'TOURNAMENT',
+  'tournament.bot': 'Bot {n}',
+  'tournament.addBot': '+ BOT',
   'tournament.title': 'More than 4 people: tables that play at the same time, and a ranking',
   'tournament.stageLength': 'A stage lasts:',
   'tournament.minutes': '{n} min',

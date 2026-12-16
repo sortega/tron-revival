@@ -22,6 +22,7 @@ import type { RelayState } from '../network/relay';
 import { qrSvg } from '../util/qr';
 import { tournamentActionHtml, tournamentOptionsHtml, tournamentPanelHtml } from './tournamentViews';
 import { PlacementTracker } from '../tournament/placements';
+import { namesLocked } from '../tournament/tournamentLogic';
 import type { TableReport } from '../tournament/tournamentLogic';
 import type { TableSeat } from '../network/RoomConnection';
 import { uniqueNamesGenerator, adjectives, animals } from 'unique-names-generator';
@@ -334,18 +335,21 @@ export class NetworkLobby implements Screen {
     const levelMode = state?.levelMode ?? 'cycle';
     const canStart = state !== null && canStartGame(state);
     const tournament = state ? this.room.getTournament() : null;
+    // The mode stays as it is while a stage of a tournament is played
+    const modeEditable = editable && tournament?.status !== 'playing';
 
     options.innerHTML = `
       <h3 class="ui-heading lobby-heading">${t(isHost ? 'lobby.settings' : 'lobby.info')}</h3>
-      ${state && (isHost || tournament) ? tournamentOptionsHtml(tournament, editable) : ''}
 
-      <div class="ui-field" ${tournament ? 'hidden' : ''}>
+      <div class="ui-field">
         <label class="ui-label">${t('setup.gameMode')}</label>
-        <div class="ui-row">
-          <button id="ffaBtn" class="ui-toggle" aria-pressed="${gameMode === 'ffa'}" ${editable ? '' : 'disabled'}>${t('setup.ffa')}</button>
-          <button id="teamBtn" class="ui-toggle" aria-pressed="${gameMode === 'team'}" ${editable ? '' : 'disabled'}>${t('setup.teams')}</button>
+        <div class="ui-row lobby-modes">
+          <button id="ffaBtn" class="ui-toggle" aria-pressed="${!tournament && gameMode === 'ffa'}" ${modeEditable ? '' : 'disabled'}>${t('setup.ffa')}</button>
+          <button id="teamBtn" class="ui-toggle" aria-pressed="${!tournament && gameMode === 'team'}" ${modeEditable ? '' : 'disabled'}>${t('setup.teams')}</button>
+          <button id="tournamentBtn" class="ui-toggle" aria-pressed="${!!tournament}" title="${t('tournament.title')}" ${modeEditable ? '' : 'disabled'}>${t('tournament.mode')}</button>
         </div>
       </div>
+      ${tournament ? tournamentOptionsHtml(tournament, editable) : ''}
 
       <div class="ui-field">
         <label class="ui-label">${t('setup.level')}</label>
@@ -358,7 +362,7 @@ export class NetworkLobby implements Screen {
     if (!state) {
       action.innerHTML = `<div class="ui-banner">${t('lobby.connectingRoom')}</div>`;
     } else if (tournament) {
-      action.innerHTML = tournamentActionHtml(tournament, isHost, this.room.getParticipants().length);
+      action.innerHTML = tournamentActionHtml(tournament, isHost, this.room.canStartStage());
     } else if (isHost) {
       action.innerHTML = `
         <button id="startGameBtn" class="ui-start" ${canStart ? '' : 'disabled'}>
@@ -369,18 +373,26 @@ export class NetworkLobby implements Screen {
       action.innerHTML = `<div class="ui-banner">${t('lobby.waitingHost')}</div>`;
     }
 
-    document.getElementById('ffaBtn')?.addEventListener('click', () => this.room.setGameMode('ffa'));
-    document.getElementById('teamBtn')?.addEventListener('click', () => this.room.setGameMode('team'));
+    document.getElementById('ffaBtn')?.addEventListener('click', () => { this.room.setTournament(false); this.room.setGameMode('ffa'); });
+    document.getElementById('teamBtn')?.addEventListener('click', () => { this.room.setTournament(false); this.room.setGameMode('team'); });
     bindLevelPicker(() => this.lobbyState?.levelMode ?? 'cycle', (mode) => this.room.setLevelMode(mode));
     document.getElementById('startGameBtn')?.addEventListener('click', () => this.room.startGame());
+    // The nickname field follows a name typed in the list of participants, and is closed
+    // once a tournament has started (design/tournaments.md)
+    const nickname = document.getElementById('nicknameInput') as HTMLInputElement | null;
+    if (nickname) {
+      const locked = namesLocked(tournament);
+      nickname.disabled = locked;
+      for (const button of nickname.parentElement?.querySelectorAll('button') ?? []) button.disabled = locked;
+      if (document.activeElement !== nickname && nickname.value !== this.myNickname) nickname.value = this.myNickname;
+    }
     // Tournament (design/tournaments.md)
-    document.getElementById('tournamentOnBtn')?.addEventListener('click', () => {
+    document.getElementById('tournamentBtn')?.addEventListener('click', () => {
       this.room.setTournament(true);
       // `?stageSeconds=<n>`: stages of seconds, for tests
       const seconds = Number(new URLSearchParams(window.location.search).get('stageSeconds'));
       if (seconds > 0) this.room.setStageMs(seconds * 1000);
     });
-    document.getElementById('tournamentOffBtn')?.addEventListener('click', () => this.room.setTournament(false));
     document.getElementById('stageLength')?.addEventListener('change', (e) => this.room.setStageMs(Number((e.target as HTMLSelectElement).value)));
     document.getElementById('stageStartBtn')?.addEventListener('click', () => this.room.startStage());
     document.getElementById('stageEndBtn')?.addEventListener('click', () => this.room.endStage());
@@ -430,6 +442,23 @@ export class NetworkLobby implements Screen {
       document.getElementById('addExtraBtn')?.addEventListener('click', () => this.room.addLocalPlayer(0));
       const remove = document.getElementById('removeExtraBtn');
       remove?.addEventListener('click', () => this.room.removeLocalPlayer(Number(remove.dataset.guest)));
+      // Names, until the first stage starts
+      for (const field of panel.querySelectorAll<HTMLInputElement>('.tour-name-input')) {
+        field.addEventListener('change', () => {
+          if (field.dataset.guest) this.room.renameLocalPlayer(Number(field.dataset.guest), field.value);
+          else if (field.value.trim()) this.setNickname(field.value.trim());
+        });
+        field.addEventListener('blur', () => window.setTimeout(() => this.updateUI(), 0));
+        field.addEventListener('keydown', (e) => { if (e.key === 'Enter') field.blur(); });
+      }
+      // Bots (organiser)
+      document.getElementById('addTourBotBtn')?.addEventListener('click', () => this.room.addTournamentBot());
+      for (const button of panel.querySelectorAll<HTMLElement>('.tour-bot-remove')) {
+        button.addEventListener('click', () => this.room.removeTournamentBot(Number(button.dataset.bot)));
+      }
+      for (const select of panel.querySelectorAll<HTMLSelectElement>('.tour-bot-level')) {
+        select.addEventListener('change', () => this.room.setTournamentBotLevel(Number(select.dataset.bot), select.value as BotDifficulty));
+      }
       return;
     }
 

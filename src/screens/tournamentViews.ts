@@ -3,44 +3,38 @@
 import { t } from '../i18n';
 import { escapeHtml } from '../util/html';
 import type { RoomConnection } from '../network/RoomConnection';
-import { MAX_TOURNAMENT_USERS, standingsOf, userOf } from '../tournament/tournamentLogic';
+import { MAX_NAME_LENGTH } from '../network/roomLogic';
+import { MAX_TOURNAMENT_BOTS, MAX_TOURNAMENT_USERS, botPid, isBot, namesLocked, standingsOf, userOf } from '../tournament/tournamentLogic';
 import type { Tournament } from '../tournament/tournamentLogic';
+
+const botLevelName = (level: 'easy' | 'normal' | 'hard'): string =>
+  t(level === 'easy' ? 'lobby.botEasy' : level === 'hard' ? 'lobby.botHard' : 'lobby.botNormal');
 
 const STAGE_MINUTES = [1, 2, 3, 5, 7, 10, 15, 20, 30];
 
 const stageLabel = (ms: number): string =>
   (ms % 60_000 === 0 ? t('tournament.minutes', { n: ms / 60_000 }) : t('tournament.seconds', { n: Math.round(ms / 1000) }));
 
-/** The organiser's switch, and the length of a stage */
-export function tournamentOptionsHtml(tournament: Tournament | null, editable: boolean): string {
-  const on = tournament !== null;
-  const idle = !tournament || tournament.status !== 'playing';
-  const lengths = tournament && !STAGE_MINUTES.includes(tournament.stageMs / 60_000)
+/** The length of a stage */
+export function tournamentOptionsHtml(tournament: Tournament, editable: boolean): string {
+  const idle = tournament.status !== 'playing';
+  const lengths = !STAGE_MINUTES.includes(tournament.stageMs / 60_000)
     ? [tournament.stageMs, ...STAGE_MINUTES.map(m => m * 60_000)] : STAGE_MINUTES.map(m => m * 60_000);
   return `
-    <div class="ui-field">
-      <label class="ui-label" title="${t('tournament.title')}">${t('tournament.label')}</label>
-      <div class="ui-row">
-        <button id="tournamentOffBtn" class="ui-toggle" aria-pressed="${!on}" ${editable && idle ? '' : 'disabled'}>${t('tournament.off')}</button>
-        <button id="tournamentOnBtn" class="ui-toggle" aria-pressed="${on}" ${editable && idle ? '' : 'disabled'}>${t('tournament.on')}</button>
-      </div>
-    </div>
-    ${tournament ? `
     <div class="ui-field">
       <label class="ui-label" for="stageLength">${t('tournament.stageLength')}</label>
       <select id="stageLength" class="ui-select" ${editable && idle ? '' : 'disabled'}>
         ${lengths.map(ms => `<option value="${ms}" ${ms === tournament.stageMs ? 'selected' : ''}>${stageLabel(ms)}</option>`).join('')}
       </select>
-    </div>` : ''}`;
+    </div>`;
 }
 
 /** What the big button of the lobby is, by the state of the tournament */
-export function tournamentActionHtml(tournament: Tournament, organiser: boolean, players: number): string {
+export function tournamentActionHtml(tournament: Tournament, organiser: boolean, enough: boolean): string {
   if (!organiser) {
     return `<div class="ui-banner">${tournament.status === 'playing'
       ? t('tournament.playingStage', { n: tournament.stage }) : t('tournament.waitingOrganiser')}</div>`;
   }
-  const enough = players >= 2;
   const needs = enough ? '' : `<small>(${t('tournament.needsTwo')})</small>`;
   switch (tournament.status) {
     case 'setup':
@@ -68,7 +62,7 @@ function standingsHtml(tournament: Tournament, here: ReadonlySet<string>, selfId
         <th>${t('tournament.col.rounds')}</th><th>${t('tournament.col.wins')}</th><th>${t('tournament.col.mr')}</th></tr></thead>
       <tbody>
         ${rows.map(row => `<tr class="${here.has(row.pid) ? '' : 'tour-gone'}${userOf(row.pid) === selfId ? ' tour-mine' : ''}" data-pid="${escapeHtml(row.pid)}">
-          <td>${row.place}</td><td class="tour-name">${escapeHtml(row.name)}</td><td class="tour-rating">${row.rating}</td>
+          <td>${row.place}</td><td class="tour-name">${row.bot ? '🤖 ' : ''}${escapeHtml(row.name)}</td><td class="tour-rating">${row.rating}</td>
           <td>${row.rounds}</td><td>${row.wins}</td><td>${row.mr}</td></tr>`).join('')}
       </tbody>
     </table>`;
@@ -81,7 +75,7 @@ function tablesHtml(tournament: Tournament, selfId: string | null): string {
     ${tournament.tables.map((table, i) => `
       <div class="ui-seat tour-row${table.seats.some(pid => userOf(pid) === selfId) ? ' ui-seat-mine' : ''}" data-table="${i}">
         <div class="ui-seat-name"><b>${t('tournament.table', { n: i + 1 })}</b> ·
-          ${table.seats.map(pid => escapeHtml(tournament.players[pid]?.name ?? '?') + (userOf(pid) === table.hostId && !pid.includes('#') ? ' 🖥' : '')).join(', ')}</div>
+          ${table.seats.map(pid => (isBot(pid) ? '🤖 ' : '') + escapeHtml(tournament.players[pid]?.name ?? '?') + (userOf(pid) === table.hostId && !pid.includes('#') ? ' 🖥' : '')).join(', ')}</div>
         <span class="tour-note">${t(table.rounds.length === 1 ? 'tournament.rounds.one' : 'tournament.rounds.many', { n: table.rounds.length })}${table.done ? ` · ${t('tournament.tableDone')}` : ''}</span>
       </div>`).join('')}`;
 }
@@ -89,28 +83,49 @@ function tablesHtml(tournament: Tournament, selfId: string | null): string {
 /** The players panel of a tournament: who is in, the tables being played, the standings */
 export function tournamentPanelHtml(room: RoomConnection, tournament: Tournament, hostId: string | null, touch: boolean): string {
   const selfId = room.getSelfId();
+  const organiser = selfId !== null && selfId === hostId;
   const people = room.getParticipants();
-  const here = new Set(people.map(p => p.pid));
+  const bots = tournament.bots ?? [];
+  const here = new Set([...people.map(p => p.pid), ...bots.map(b => botPid(b.id))]);
   const sittingOut = room.isSittingOut();
   const myExtra = people.find(p => selfId !== null && p.pid.startsWith(`${selfId}#`));
   const idle = tournament.status !== 'playing';
+  // Names are typed here until the first stage starts (design/tournaments.md)
+  const naming = !namesLocked(tournament);
 
   const participantsHtml = `
     <h3 class="ui-heading${tournament.stage > 0 ? ' tour-gap' : ''}">${t('tournament.participants', { n: people.length, max: MAX_TOURNAMENT_USERS })}</h3>
     ${people.map((p) => {
       const mine = selfId !== null && userOf(p.pid) === selfId;
       const extra = p.pid.includes('#');
+      const marks = `${mine && !extra ? ` (${t('common.you')})` : ''}${p.pid === hostId ? ` 🛠️ <span class="tour-note">${t('tournament.organiser')}</span>` : ''}`;
+      const name = mine && naming
+        ? `<input class="ui-input lobby-guest-name tour-name-input" type="text" maxlength="${MAX_NAME_LENGTH}" value="${escapeHtml(p.name)}"
+            ${extra ? `data-guest="${escapeHtml(p.pid.split('#')[1] ?? '')}"` : 'id="tourMyName"'} /><span class="tour-note">${marks}</span>`
+        : `<div class="ui-seat-name">${escapeHtml(p.name)}${marks}</div>`;
       return `<div class="ui-seat tour-row${mine ? ' ui-seat-mine' : ''}" data-pid="${escapeHtml(p.pid)}">
-        <div class="ui-seat-name">${escapeHtml(p.name)}${mine && !extra ? ` (${t('common.you')})` : ''}${p.pid === hostId ? ` 🛠️ <span class="tour-note">${t('tournament.organiser')}</span>` : ''}</div>
+        ${name}
         ${mine && !extra && idle ? `<button id="sitOutBtn" class="ui-btn ui-btn-small">${t('tournament.sitOut')}</button>` : ''}
         ${mine && extra && idle ? `<button id="removeExtraBtn" class="ui-btn ui-btn-small" data-guest="${escapeHtml(p.pid.split('#')[1] ?? '')}">${t('tournament.removePlayer')}</button>` : ''}
       </div>`;
     }).join('')}
+    ${bots.map(bot => `<div class="ui-seat tour-row" data-pid="${botPid(bot.id)}">
+        <div class="ui-seat-name">🤖 ${escapeHtml(t('tournament.bot', { n: bot.id }))}</div>
+        ${organiser && idle ? `
+          <select class="ui-select tour-bot-level" data-bot="${bot.id}">
+            ${(['easy', 'normal', 'hard'] as const).map(level => `<option value="${level}" ${level === bot.level ? 'selected' : ''}>${botLevelName(level)}</option>`).join('')}
+          </select>
+          <button class="ui-btn ui-btn-small tour-bot-remove" data-bot="${bot.id}">${t('tournament.removePlayer')}</button>`
+          : `<span class="tour-note">${botLevelName(bot.level)}</span>`}
+      </div>`).join('')}
     ${sittingOut ? `<div class="ui-seat tour-row ui-seat-mine">
         <div class="ui-seat-name">👁 ${t('tournament.sittingOut')} (${t('common.you')})</div>
         ${idle ? `<button id="sitInBtn" class="ui-btn ui-btn-small ui-btn-green">${t('tournament.play')}</button>` : ''}
       </div>` : ''}
-    ${!sittingOut && !myExtra && idle && !touch ? `<button id="addExtraBtn" class="ui-btn ui-btn-small" style="margin-top: 0.5rem;">${t('tournament.addPlayer')}</button>` : ''}`;
+    <div class="ui-row" style="margin-top: 0.5rem;">
+      ${!sittingOut && !myExtra && idle && !touch ? `<button id="addExtraBtn" class="ui-btn ui-btn-small">${t('tournament.addPlayer')}</button>` : ''}
+      ${organiser && idle && bots.length < MAX_TOURNAMENT_BOTS ? `<button id="addTourBotBtn" class="ui-btn ui-btn-small">${t('tournament.addBot')}</button>` : ''}
+    </div>`;
 
   return idle
     ? `${standingsHtml(tournament, here, selfId)}${participantsHtml}`

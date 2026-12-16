@@ -1,6 +1,7 @@
 // End-to-end check of a tournament (design/tournaments.md) with five real (headless)
 // Chromes talking through the public signaling relays: tables of 3 and 2, two stages of
-// a few seconds, a guest that reloads and a table host that leaves.
+// a few seconds, a guest that reloads and a table host that leaves; then one person with
+// two bots.
 //
 //   npm run test:e2e:tournament [-- <directory for screenshots>]
 //
@@ -71,7 +72,7 @@ try {
   await host.waitForSelector('#startGameBtn', { timeout: 30000 });
   const code = (await host.textContent('#roomCode')).trim();
 
-  await host.click('#tournamentOnBtn');
+  await host.click('#tournamentBtn');
   await host.waitForSelector('#stageStartBtn', { timeout: 10000 });
   check('the organiser turns the room into a tournament', (await host.textContent('#stageLength option:checked')).includes(`${STAGE_SECONDS} s`),
     await host.textContent('#stageLength option:checked'));
@@ -86,6 +87,11 @@ try {
   await host.waitForFunction(() => document.querySelectorAll('#playersPanel [data-pid]').length === 5, null, { timeout: 90000 });
   check('five people are in, more than a room seats', true, (await host.textContent('#playersPanel h3')).trim());
   for (const page of guests) await page.waitForSelector('#playersPanel [data-pid]', { timeout: 30000 });
+  // Names are typed in the list until the first stage starts
+  await guests[0].fill('#tourMyName', 'Blasillo');
+  await guests[0].press('#tourMyName', 'Enter');
+  await host.waitForFunction(() => document.getElementById('playersPanel').textContent.includes('Blasillo'), null, { timeout: 15000 })
+    .then(() => check('a participant renames themself in the list', true), () => check('a participant renames themself in the list', false));
   check('a guest sees the tournament and waits for the organiser',
     (await guests[0].locator('#stageStartBtn').count()) === 0 && (await guests[0].locator('#playersPanel [data-pid]').count()) === 5);
   if (shots) await host.screenshot({ path: `${shots}/tournament-setup.png` });
@@ -123,6 +129,8 @@ try {
   check('those who went straight are ahead of those who turned into their trail',
     rows.slice(0, 2).every(r => first.tables.some(t => t.seats[0] === r.pid)) && rows.every(r => r.rounds >= 1),
     rows.map(r => `${r.name} ${Math.round((r.mu - 3 * r.sigma) * 10)} (${r.rounds}r ${r.wins}w ${r.mr}mr)`).join(', '));
+  check('names cannot be changed any more', (await guests[0].locator('#tourMyName').count()) === 0 &&
+    await guests[0].isDisabled('#nicknameInput') && rows.some(r => r.name === 'Blasillo'));
   if (shots) await host.screenshot({ path: `${shots}/tournament-standings.png` });
   if (shots) await guests[0].screenshot({ path: `${shots}/tournament-standings-guest.png` });
 
@@ -166,6 +174,37 @@ try {
 
   driving = false;
   await driver;
+  for (const page of pages) if (!page.isClosed()) await page.context().close();
+
+  // --- One person and two bots ---
+  const solo = await newPlayer('Solo');
+  await solo.goto(`${baseUrl}?stageSeconds=12`);
+  await solo.click('#networkGameBtn');
+  await solo.click('#createRoomBtn');
+  await solo.waitForSelector('#startGameBtn', { timeout: 30000 });
+  await solo.click('#tournamentBtn');
+  await solo.waitForSelector('#stageStartBtn');
+  check('one person cannot start a tournament alone', await solo.isDisabled('#stageStartBtn'));
+  await solo.click('#addTourBotBtn');
+  await solo.click('#addTourBotBtn');
+  await solo.waitForFunction(() => document.querySelectorAll('#playersPanel [data-pid^="ai:"]').length === 2);
+  await solo.selectOption('.tour-bot-level[data-bot="2"]', 'hard');
+  if (shots) await solo.screenshot({ path: `${shots}/tournament-bots.png` });
+  check('with bots they can', !(await solo.isDisabled('#stageStartBtn')));
+  await solo.click('#stageStartBtn');
+  await solo.waitForSelector('#gameCanvas', { timeout: 30000 });
+  driving = true;
+  const soloDriver = drive([solo], new Set());
+  await solo.waitForFunction(() => window.__teratronTournament().tournament.status === 'standings', null, { timeout: 90000 });
+  driving = false;
+  await soloDriver;
+  await solo.waitForSelector('#standingsTable', { timeout: 20000 });
+  const bots = (await info(solo)).tournament;
+  check('the bots play at the table and are in the standings', bots.tables.length === 1 && bots.tables[0].seats.length === 3 &&
+    bots.tables[0].rounds.length >= 1 && Object.values(bots.players).filter(p => p.bot && p.rounds >= 1).length === 2,
+    Object.values(bots.players).map(p => `${p.name}${p.bot ? ` (${p.bot})` : ''} ${p.rounds}r ${p.wins}w`).join(', '));
+  if (shots) await solo.screenshot({ path: `${shots}/tournament-bots-standings.png` });
+
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (err) {
   driving = false;

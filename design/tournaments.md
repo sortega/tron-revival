@@ -11,7 +11,7 @@ Related: [networking.md](./networking.md) (rooms, the game stream),
 
 | | |
 |---|---|
-| Who organises | The host of the room. A switch in the lobby turns the room into a tournament |
+| Who organises | The host of the room. **TOURNAMENT is the third game mode** of the lobby, beside free-for-all and teams (2026-12-16; it was a switch of its own for a few hours) |
 | Who plays | Everybody in the room who has not chosen to sit out, up to **12 users** |
 | A stage | Everybody is split into **tables** of 2 to 4 that play at the same time, free-for-all, for **M minutes** (1 to 30, 5 by default) |
 | End of a stage | When its time is up a table finishes the round in progress and stops. When every table has stopped, everybody sees the standings |
@@ -19,7 +19,7 @@ Related: [networking.md](./networking.md) (rooms, the game stream),
 | Ranking | A rating like TrueSkill, updated after every round from the order of the deaths at the table |
 | Tables | Drawn at random for the first stage; by level afterwards |
 
-Not in this version: teams, bots at the tables, watching another table, a podium (the
+Not in this version: teams, watching another table, a podium (the
 last standings are the result), more than 12 users, and more than one extra player per
 machine.
 
@@ -38,6 +38,25 @@ machine.
 - **Who simulates a table**: one of its players, the **table host**. Preferred: a
   computer over a phone (`caps.touch` in the profile), then who has not failed as a table
   host before, then the organiser, then the lowest id.
+
+## Bots
+
+The organiser may add up to 8 bots (**+ BOT**, with the usual three levels) while no stage
+is being played (2026-12-16). A bot is a participant like any other: it is drawn to a
+table, it has a line in the standings (marked 🤖) and a rating, and the table host's
+machine plays it. Its id is `ai:<n>`, its name `Bot <n>`.
+
+- A table always has a human, who simulates it. After the draw, a table of bots only
+  swaps one of them for a human of a table with two or more; if there are not enough
+  humans for that, the bots of such a table do not play the stage.
+- A table goes on while its host has somebody to play against, bots included.
+
+## Names
+
+A participant's name is theirs to change **until the first stage starts**: in the list of
+participants their own name and that of their extra player are fields to type in. From
+then on the names are those of the standings and stay as they are (the nickname field of
+the settings is disabled too), until the tournament has ended.
 
 ## Rating
 
@@ -70,6 +89,7 @@ the same people at every stage, with its own signalling and its own way to fail.
 
 ```ts
 interface Tournament {
+  bots?: { id: number; level: 'easy' | 'normal' | 'hard' }[];
   status: 'setup' | 'playing' | 'standings' | 'ended';
   stage: number;                       // 0 before the first
   stageMs: number;                     // Length of a stage
@@ -123,9 +143,9 @@ return. No bots are added.
 
 ## Screens
 
-- **Lobby, organiser**: a TOURNAMENT switch beside the game mode. On: the four seats give
-  way to the list of participants (with "sit out" for oneself), the minutes per stage, and
-  START. Off again: the room is as before.
+- **Lobby, organiser**: the game mode is FFA, TEAMS or TOURNAMENT. With TOURNAMENT the four
+  seats give way to the list of participants (with "sit out" for oneself, the names to
+  type, + BOT), the minutes per stage, and START. Another mode: the room is as before.
 - **During a stage**: the game screen of the table, with the time left in the header, no
   join code, no "watch"/"play" buttons and no "back to lobby". Leaving asks first when
   this machine is the table host ("the table ends for everybody").

@@ -401,6 +401,15 @@ describe('a room that is a tournament', () => {
     expect(config.players.filter(p => p.control.type === 'remote')).toHaveLength(table.seats.length - 2);
     // Only some seats play
     expect(buildTableConfig(room, index, 'ann', [0])!.players).toHaveLength(1);
+    // A bot at the table: run by the table's host, a remote player for the others
+    const withBot = startStage({ ...createTournament(), bots: [{ id: 1, level: 'hard' }] }, profiles({ host: {}, ann: {} }), 'host', createRng(1));
+    const botRoom: SharedRoom = { ...createSharedRoom('host'), tournament: withBot };
+    const tableHost = withBot.tables[0]!.hostId;
+    const guestOfTable = tableHost === 'host' ? 'ann' : 'host';
+    const bot = (self: string) => buildTableConfig(botRoom, 0, self)!.players.find(p => p.owner === 'ai')!;
+    expect(bot(tableHost).control).toEqual({ type: 'ai', difficulty: 'hard' });
+    expect(bot(guestOfTable).control).toEqual({ type: 'remote' });
+    expect(bot(guestOfTable)).toMatchObject({ bot: 'hard', nickname: 'Bot 1' });
     expect(buildTableConfig(room, 9, 'ann')).toBeNull();
     expect(buildTableConfig(createSharedRoom('host'), 0, 'ann')).toBeNull();
   });

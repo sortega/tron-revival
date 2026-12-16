@@ -8,9 +8,9 @@ import type { Messages } from './en';
 export const es: Messages = {
   // --- General ---
   // --- Torneos (design/tournaments.md) ---
-  'tournament.label': 'Torneo:',
-  'tournament.off': 'NO',
-  'tournament.on': 'SÍ',
+  'tournament.mode': 'TORNEO',
+  'tournament.bot': 'Bot {n}',
+  'tournament.addBot': '+ BOT',
   'tournament.title': 'Más de 4 personas: mesas que juegan a la vez, y una clasificación',
   'tournament.stageLength': 'Una jornada dura:',
   'tournament.minutes': '{n} min',

@@ -2,6 +2,7 @@
 // See design/tournaments.md.
 
 import type { Rng } from '../game/rng';
+import { t } from '../i18n';
 import { initialRating, ordinal, rate } from './rating';
 import type { Rating } from './rating';
 import { drawByLevel, drawRandom } from './seating';
@@ -14,7 +15,16 @@ export interface Standing extends Rating {
   wins: number;
   mr: number;            // Ridiculous deaths
   hostFails?: number;    // Tables that died with this participant's machine as host
+  bot?: BotLevel;        // A bot, and how good
 }
+
+export type BotLevel = 'easy' | 'normal' | 'hard';
+export interface TournamentBot { id: number; level: BotLevel }
+export const MAX_TOURNAMENT_BOTS = 8;
+
+/** A bot's participant id */
+export const botPid = (id: number): string => `ai:${id}`;
+export const isBot = (pid: string): boolean => pid.startsWith('ai:');
 
 export interface TournamentTable {
   hostId: string;
@@ -24,6 +34,7 @@ export interface TournamentTable {
 }
 
 export interface Tournament {
+  bots?: TournamentBot[];
   status: 'setup' | 'playing' | 'standings' | 'ended';
   stage: number;
   stageMs: number;
@@ -75,6 +86,37 @@ export function participants(profiles: Readonly<Record<string, ParticipantProfil
   return Object.keys(profiles).sort().flatMap(userId => participantsOf(userId, profiles[userId]));
 }
 
+/** The names are their owners' to change until the first stage starts */
+export function namesLocked(tournament: Tournament | null | undefined): boolean {
+  return !!tournament && tournament.stage > 0 && tournament.status !== 'ended';
+}
+
+const BOT_LEVELS: BotLevel[] = ['easy', 'normal', 'hard'];
+
+/** The organiser's bots: added, removed and tuned while no stage is played */
+export function addBot(tournament: Tournament, level: BotLevel = 'normal'): Tournament {
+  const bots = tournament.bots ?? [];
+  if (tournament.status === 'playing' || bots.length >= MAX_TOURNAMENT_BOTS) return tournament;
+  const id = Math.max(0, ...bots.map(b => b.id)) + 1;
+  return { ...tournament, bots: [...bots, { id, level }] };
+}
+
+export function removeBot(tournament: Tournament, id: number): Tournament {
+  if (tournament.status === 'playing' || !tournament.bots?.some(b => b.id === id)) return tournament;
+  return { ...tournament, bots: tournament.bots.filter(b => b.id !== id) };
+}
+
+export function setBotLevel(tournament: Tournament, id: number, level: BotLevel): Tournament {
+  if (tournament.status === 'playing' || !BOT_LEVELS.includes(level) || !tournament.bots?.some(b => b.id === id)) return tournament;
+  return { ...tournament, bots: tournament.bots.map(b => (b.id === id ? { ...b, level } : b)) };
+}
+
+/** Whether a stage could start now: two to play, one of them a human */
+export function canStartStage(tournament: Tournament, profiles: Readonly<Record<string, ParticipantProfile | null>>): boolean {
+  const humans = participants(profiles).length;
+  return humans >= 1 && humans + (tournament.bots?.length ?? 0) >= 2;
+}
+
 /** Start the next stage with whoever is here. Unchanged if there are fewer than two. */
 export function startStage(
   tournament: Tournament, profiles: Readonly<Record<string, ParticipantProfile | null>>, organiserId: string, rng: Rng,
@@ -82,11 +124,14 @@ export function startStage(
   if (tournament.status === 'playing') return tournament;
   const players: Record<string, Standing> = { ...tournament.players };
   const units: SeatingUnit[] = [];
+  const locked = namesLocked(tournament);
+  if (!canStartStage(tournament, profiles)) return tournament;
   for (const userId of Object.keys(profiles).sort()) {
     const mine = participantsOf(userId, profiles[userId]);
     if (mine.length === 0) continue;
     for (const { pid, name } of mine) {
-      players[pid] = { ...(players[pid] ?? { ...initialRating(), rounds: 0, wins: 0, mr: 0 }), name };
+      const known = players[pid];
+      players[pid] = known ? { ...known, name: locked ? known.name : name } : { ...initialRating(), rounds: 0, wins: 0, mr: 0, name };
     }
     units.push({
       userId,
@@ -96,7 +141,11 @@ export function startStage(
       hostFails: players[userId]?.hostFails ?? 0,
     });
   }
-  if (units.reduce((sum, u) => sum + u.pids.length, 0) < 2) return tournament;
+  for (const bot of tournament.bots ?? []) {
+    const pid = botPid(bot.id);
+    players[pid] = { ...(players[pid] ?? { ...initialRating(), rounds: 0, wins: 0, mr: 0 }), name: t('tournament.bot', { n: bot.id }), bot: bot.level };
+    units.push({ userId: pid, pids: [pid], level: ordinal(players[pid]), bot: true });
+  }
   const first = tournament.stage === 0 || tournament.status === 'ended';
   const drawn = first ? drawRandom(units, rng, organiserId)
     : drawByLevel(units, tournament.tables.map(t => t.seats), organiserId);
@@ -104,10 +153,11 @@ export function startStage(
     status: 'playing',
     stage: first ? 1 : tournament.stage + 1,
     stageMs: tournament.stageMs,
+    ...(tournament.bots && { bots: tournament.bots }),
     // A new tournament after an ended one starts everybody again
     players: tournament.status === 'ended'
       ? Object.fromEntries(Object.entries(players).filter(([pid]) => units.some(u => u.pids.includes(pid)))
-        .map(([pid, p]) => [pid, { ...initialRating(), rounds: 0, wins: 0, mr: 0, name: p.name }]))
+        .map(([pid, p]) => [pid, { ...initialRating(), rounds: 0, wins: 0, mr: 0, name: p.name, ...(p.bot && { bot: p.bot }) }]))
       : players,
     tables: drawn.map(t => ({ hostId: t.hostId, seats: t.seats, rounds: [] })),
   };
@@ -218,9 +268,9 @@ export function tableOfUser(tournament: Tournament | null | undefined, userId: s
   return tournament.tables.findIndex(t => t.seats.some(pid => userOf(pid) === userId));
 }
 
-/** The seats of a table that play the next round: those whose user is here */
+/** The seats of a table that play the next round: the bots, and those whose user is here */
 export function planTableRound(table: TournamentTable, present: ReadonlySet<string>): number[] {
-  return table.seats.map((pid, seat) => (present.has(userOf(pid)) ? seat : -1)).filter(seat => seat >= 0);
+  return table.seats.map((pid, seat) => (isBot(pid) || present.has(userOf(pid)) ? seat : -1)).filter(seat => seat >= 0);
 }
 
 /** A tournament somebody else wrote, as far as it can be trusted; null if unusable */
