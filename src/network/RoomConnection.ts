@@ -14,12 +14,19 @@ export { generateRoomCode, normalizeRoomCode } from './roomCode';
 import {
   MAX_WATCHERS, SLOT_INDEXES, audienceOf, botName, buildGameConfig, canStart, createSharedRoom, isRoomWriteAllowed,
   planNextRound, reconcile, sanitizeName, slotOfUser, slotsOfUser, toLobbyState, guestsOf, MAX_GUESTS,
+  buildTableConfig, userLimit,
 } from './roomLogic';
+import {
+  acceptedRounds, clampStage, closeStage, createTournament, endTournament, foldReports, participants, planTableRound,
+  startStage, tableOfUser, userOf, validTournament,
+} from '../tournament/tournamentLogic';
+import type { TableReport, Tournament, TournamentTable } from '../tournament/tournamentLogic';
+import { createRng, randomSeed } from '../game/rng';
 import type { Audience, Profile, SharedRoom, SlotEntry } from './roomLogic';
 export type { Audience } from './roomLogic';
 
 // Includes a protocol version: incompatible builds never meet in a room
-const APP_ID = 'teratron/v4';
+const APP_ID = 'teratron/v5';
 
 const IDENTITY_KEY = 'teratron-identity';
 const ROOM_KEY = 'teratron-room';
@@ -32,6 +39,7 @@ const MAX_CHAT_LENGTH = 300;
 const MAX_BUFFERED_STATES = 300;
 const STALE_STATE_WINDOW_MS = 1500;
 const REFUSED_AFTER_MS = 10_000;         // Neither seated nor admitted for this long: the room is full
+const TABLE_HOST_GONE_MS = 10_000;       // A tournament table whose host is away this long is over
 
 /** Room this tab was in before a reload, if any. */
 export function rememberedRoom(): { code: string; host: boolean; joinNext: boolean; guests?: unknown } | null {
@@ -75,6 +83,22 @@ export interface RoomOptions {
   /** Create the room (become host) instead of joining an existing one. */
   create: boolean;
   nickname: string;
+  /** This machine is a phone or a tablet (design/tournaments.md, who simulates a table). */
+  touch?: boolean;
+}
+
+/** A user's table in the tournament stage in progress. */
+export interface TableSeat {
+  stage: number;
+  index: number;
+  table: TournamentTable;
+  /** This machine simulates it. */
+  host: boolean;
+  /** It has stopped: its time is up, or its host is gone. */
+  done: boolean;
+  /** The stage was already being played when this tab arrived (a reload, a late join). */
+  resume: boolean;
+  stageMs: number;
 }
 
 type GameTransport = HostTransport & GuestTransport;
@@ -133,6 +157,11 @@ export class RoomConnection {
   private playerTargets: string[] = [];
   private watcherTargets: string[] = [];
   private refusedTimer: ReturnType<typeof setTimeout> | null = null;
+  // Tournament. Organiser: table hosts away, and since when. Everybody: the stage that
+  // was being played when this tab arrived (0: none)
+  private tableHostTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private tableHostsGone = new Set<string>();
+  private joinedStage = 0;
   private myProfile: Profile;
   private chat: ChatMessage[] = [];
   private chatSeq = 0;
@@ -152,7 +181,7 @@ export class RoomConnection {
   constructor(code: string, options: RoomOptions) {
     this.code = code;
     this.options = options;
-    this.myProfile = { name: sanitizeName(options.nickname), want: -1 };
+    this.myProfile = { name: sanitizeName(options.nickname), want: -1, ...(options.touch && { caps: { touch: true } }) };
     // A request to play from the next round survives a reload
     const remembered = rememberedRoom();
     if (remembered?.code === code && remembered.joinNext) this.myProfile.joinNext = true;
@@ -179,6 +208,159 @@ export class RoomConnection {
 
   isHost(): boolean {
     return this.selfId !== null && this.current?.hostId === this.selfId;
+  }
+
+  // === Tournament (design/tournaments.md) ===
+
+  getTournament(): Tournament | null {
+    return validTournament(this.view()?.tournament);
+  }
+
+  /** Who would play a stage starting now. */
+  getParticipants(): { pid: string; name: string }[] {
+    return participants(this.presentProfiles());
+  }
+
+  /** This user sits out of the tournament (or watches, in a room that is not one). */
+  isSittingOut(): boolean {
+    return this.myProfile.want === null;
+  }
+
+  /** The table this user plays at in the stage in progress, if any. */
+  getTableSeat(): TableSeat | null {
+    const tournament = this.getTournament();
+    if (!tournament || !this.selfId) return null;
+    const index = tableOfUser(tournament, this.selfId);
+    const table = tournament.tables[index];
+    if (!table) return null;
+    const reported = table.hostId === this.selfId ? this.myProfile.report : this.profiles?.get(table.hostId)?.report;
+    const done = table.done === true ||
+      (acceptedRounds(tournament, index, table.hostId, reported) !== null && reported?.done === true);
+    return {
+      stage: tournament.stage, index, table, host: table.hostId === this.selfId, done,
+      resume: this.joinedStage === tournament.stage, stageMs: tournament.stageMs,
+    };
+  }
+
+  /** Users of a table who are in the room now. */
+  tablePresent(table: TournamentTable): number {
+    const present = this.presentUsers();
+    return new Set(table.seats.map(userOf).filter(id => present.has(id))).size;
+  }
+
+  private presentUsers(): Set<string> {
+    const users = new Set(Object.keys(this.room?.getUsers() ?? {}));
+    if (this.selfId) users.add(this.selfId);
+    return users;
+  }
+
+  // Who simulates the game this user is in: the host of their table, or the room's
+  private gameHostId(): string | null {
+    const seat = this.getTableSeat();
+    return seat ? seat.table.hostId : this.current?.hostId ?? null;
+  }
+
+  private isGameHost(): boolean {
+    return this.selfId !== null && this.gameHostId() === this.selfId;
+  }
+
+  /** Organiser: turn the room into a tournament, or back. */
+  setTournament(on: boolean): void {
+    this.updateRoom((room) => {
+      if (on === !!room.tournament || room.phase !== 'lobby') return room;
+      if (on) return { ...room, gameMode: 'ffa', slots: [null, null, null, null], tournament: createTournament() };
+      const { tournament: _dropped, ...rest } = room;
+      return rest;
+    });
+  }
+
+  setStageMs(ms: number): void {
+    this.changeTournament(t => (t.status === 'playing' ? t : { ...t, stageMs: clampStage(ms) }));
+  }
+
+  startStage(): void {
+    const selfId = this.selfId;
+    if (selfId) this.changeTournament(t => startStage(t, this.presentProfiles(), selfId, createRng(randomSeed())));
+  }
+
+  /** Organiser: the stage ends as it is. */
+  endStage(): void {
+    this.changeTournament(closeStage);
+  }
+
+  endTournament(): void {
+    this.changeTournament(endTournament);
+  }
+
+  private changeTournament(change: (tournament: Tournament) => Tournament): void {
+    this.updateRoom((room) => {
+      const tournament = validTournament(room.tournament);
+      if (!tournament) return room;
+      const next = change(tournament);
+      return next === tournament ? room : { ...room, tournament: next };
+    });
+  }
+
+  // A table host that comes back (a reload) has lost the simulation: its table is over
+  private declareLostTable(): void {
+    const tournament = validTournament(this.current?.tournament);
+    if (!tournament || tournament.status !== 'playing' || this.joinedStage !== tournament.stage || !this.selfId) return;
+    const index = tournament.tables.findIndex(t => t.hostId === this.selfId && !t.done);
+    if (index < 0 || this.myProfile.report?.stage === tournament.stage) return;
+    this.myProfile = { ...this.myProfile, report: { stage: tournament.stage, table: index, rounds: tournament.tables[index]!.rounds, done: true } };
+    void this.profiles?.set(this.myProfile);
+  }
+
+  /** The game of a table is over on this machine: nothing of it is left in the room's plumbing. */
+  endTableGame(): void {
+    this.activeRoster = null;
+    this.nextPlayersListener = null;
+    this.snapshotProvider = null;
+    this.playerTargets = [];
+    this.bufferedStates = [];
+    this.ignoreStatesUntil = performance.now() + STALE_STATE_WINDOW_MS;
+  }
+
+  /** Table host: the rounds of its table so far. */
+  publishReport(report: TableReport): void {
+    this.publishProfile({ report });
+  }
+
+  /** Game configuration of this user's table. `seats`: those that play (all by default). */
+  getTableConfig(seats?: readonly number[]): GameConfig | null {
+    const seat = this.getTableSeat();
+    const room = this.view();
+    return seat && room && this.selfId ? buildTableConfig(room, seat.index, this.selfId, seats) : null;
+  }
+
+  // Organiser, while a stage is played: take in what the table hosts report, and close
+  // the tables whose host has been away too long
+  private foldTournament(): void {
+    const room = this.view();
+    const tournament = validTournament(room?.tournament);
+    if (!this.isHost() || !room || !tournament || tournament.status !== 'playing') {
+      for (const timer of this.tableHostTimers.values()) clearTimeout(timer);
+      this.tableHostTimers.clear();
+      this.tableHostsGone.clear();
+      return;
+    }
+    const present = this.presentUsers();
+    for (const table of tournament.tables) {
+      const hostId = table.hostId;
+      if (table.done || present.has(hostId)) {
+        clearTimeout(this.tableHostTimers.get(hostId));
+        this.tableHostTimers.delete(hostId);
+        this.tableHostsGone.delete(hostId);
+      } else if (!this.tableHostTimers.has(hostId) && !this.tableHostsGone.has(hostId)) {
+        this.tableHostTimers.set(hostId, setTimeout(() => {
+          this.tableHostTimers.delete(hostId);
+          this.tableHostsGone.add(hostId);
+          this.handlePresenceChange();
+        }, TABLE_HOST_GONE_MS));
+      }
+    }
+    const next = foldReports(tournament, this.presentProfiles(), this.tableHostsGone);
+    if (next !== tournament) this.write({ ...room, tournament: next });
   }
 
   getPhase(): 'lobby' | 'game' | null {
@@ -288,12 +470,12 @@ export class RoomConnection {
       });
 
       this.stateAction.onMessage((data, { userId }) => {
-        if (!this.current || userId !== this.current.hostId) return;
+        if (!this.current || userId !== this.gameHostId()) return;
         const bytes = toBytes(data);
         if (bytes) this.deliverState(bytes);
       });
       this.inputAction.onMessage((input, { userId }) => {
-        if (!this.isHost() || !this.current || typeof input !== 'object' || input === null) return;
+        if (!this.isGameHost() || !this.current || typeof input !== 'object' || input === null) return;
         // Only from whoever owns a slot in the round being played
         // (with several seats on their machine, the message says which)
         const slots = this.activeRoster?.get(userId);
@@ -304,7 +486,7 @@ export class RoomConnection {
       });
       this.chatAction.onMessage((text, { userId }) => this.addChat(userId, text));
       this.syncAction.onRequest(() => {
-        if (!this.isHost() || !this.snapshotProvider) return new Uint8Array(0);
+        if (!this.isGameHost() || !this.snapshotProvider) return new Uint8Array(0);
         // Whoever asks is here: make sure the stream reaches them from this tick on
         this.refreshTargets();
         return this.snapshotProvider();
@@ -314,6 +496,7 @@ export class RoomConnection {
       if (this.closed) return;
       this.selfId = self.userId;
       void this.profiles.set(this.myProfile);
+      this.declareLostTable();
 
       // Keep the room in the URL so that a reload comes back here
       const params = new URLSearchParams(window.location.search);
@@ -396,6 +579,8 @@ export class RoomConnection {
     if (this.hostGoneTimer) clearTimeout(this.hostGoneTimer);
     if (this.joinTimer) clearTimeout(this.joinTimer);
     if (this.refusedTimer) clearTimeout(this.refusedTimer);
+    for (const timer of this.tableHostTimers.values()) clearTimeout(timer);
+    this.tableHostTimers.clear();
     this.hostGoneTimer = null;
     this.joinTimer = null;
     this.refusedTimer = null;
@@ -442,6 +627,12 @@ export class RoomConnection {
       if (!this.isHost()) {
         this.setHostPresent(this.room !== null && value.hostId in this.room.getUsers());
       }
+    }
+
+    if (!previous) {
+      const tournament = validTournament(value.tournament);
+      if (tournament?.status === 'playing') this.joinedStage = tournament.stage;
+      this.declareLostTable();
     }
 
     // A host that comes back (reload) has lost the simulation: back to the lobby
@@ -493,9 +684,13 @@ export class RoomConnection {
   // the next round and say who gets which stream
   private reconcileSeats(): void {
     const room = this.view();
-    if (!this.isHost() || !room || !this.shared) return;
-    const next = reconcile(room, this.presentProfiles());
-    if (next !== room) this.write(next);
+    if (!room || !this.shared) return;
+    if (this.isHost()) {
+      const next = reconcile(room, this.presentProfiles());
+      if (next !== room) this.write(next);
+      this.foldTournament();
+    }
+    if (!this.isGameHost()) return;
     this.pushPlan();
     this.refreshTargets();
   }
@@ -503,6 +698,13 @@ export class RoomConnection {
   // Host, during a game: tell the session who plays from the next round on
   private pushPlan(): void {
     const room = this.view();
+    const seat = this.getTableSeat();
+    if (seat && this.nextPlayersListener) {
+      // A tournament table: the seats of the draw, without those of who is not here
+      const players = this.getTableConfig(planTableRound(seat.table, this.presentUsers()))?.players;
+      if (players && players.length >= 2) this.nextPlayersListener(players);
+      return;
+    }
     if (!this.nextPlayersListener || !room || room.phase !== 'game' || !this.selfId) return;
     const slots = planNextRound(room, this.presentProfiles(), this.departed);
     this.nextPlayersListener(buildGameConfig({ ...room, slots }, this.selfId).players);
@@ -511,8 +713,14 @@ export class RoomConnection {
   // Host: who gets the full-rate stream (players of this round) and who the reduced one
   private refreshTargets(): void {
     const room = this.view();
-    if (!this.isHost() || !room || !this.room || !this.activeRoster) {
+    if (!this.isGameHost() || !room || !this.room || !this.activeRoster) {
       this.playerTargets = [];
+      this.watcherTargets = [];
+      return;
+    }
+    if (room.tournament) {
+      // A tournament table: its players, and nobody watches
+      this.playerTargets = Object.keys(this.room.getUsers()).filter(id => id !== this.selfId && this.activeRoster!.has(id));
       this.watcherTargets = [];
       return;
     }
@@ -535,8 +743,9 @@ export class RoomConnection {
    * The room's seats follow the simulation.
    */
   setActiveRoster(players: readonly GamePlayer[]): void {
-    if (!this.isHost()) return;
-    const first = this.activeRoster === null;
+    if (!this.isGameHost()) return;
+    // (the seats of a tournament table are not the room's)
+    const first = this.activeRoster === null || !!this.view()?.tournament;
     const roster = new Map<string, SlotIndex[]>();
     for (const p of players) {
       if (!p.owner || p.owner === 'ai') continue;
@@ -578,7 +787,7 @@ export class RoomConnection {
     } else if (!this.refusedTimer) {
       this.refusedTimer = setTimeout(() => {
         this.refusedTimer = null;
-        this.close(t('room.full', { max: MAX_WATCHERS }));
+        this.close(t('room.full', { max: room ? userLimit(room) - 4 : MAX_WATCHERS }));
       }, REFUSED_AFTER_MS);
     }
   }
@@ -763,7 +972,7 @@ export class RoomConnection {
       },
       hasSpectators: () => this.watcherTargets.length > 0,
       sendInput: (input) => {
-        const hostId = this.current?.hostId;
+        const hostId = this.gameHostId();
         if (hostId) void this.inputAction?.send(input, { target: hostId }).catch(() => {});
       },
       close: () => {
@@ -795,7 +1004,7 @@ export class RoomConnection {
 
   /** Guest: ask the host for the game in progress. Null if it could not be obtained. */
   async requestSnapshot(): Promise<Uint8Array | null> {
-    const hostId = this.current?.hostId;
+    const hostId = this.gameHostId();
     if (!hostId || !this.syncAction) return null;
     try {
       const bytes = toBytes(await this.syncAction.request(null, { target: hostId, timeoutMs: 8000 }));

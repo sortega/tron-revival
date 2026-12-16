@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   MAX_WATCHERS, audienceOf, buildGameConfig, canStart, createSharedRoom, guestsOf, isRoomWriteAllowed, planNextRound, reconcile,
-  sanitizeName, slotOfUser, slotsOfUser, toLobbyState,
+  sanitizeName, slotOfUser, slotsOfUser, toLobbyState, buildTableConfig, userLimit,
 } from '../src/network/roomLogic';
+import { createTournament, startStage } from '../src/tournament/tournamentLogic';
+import { createRng } from '../src/game/rng';
 import type { Profile, SharedRoom } from '../src/network/roomLogic';
 
 const profiles = (entries: Record<string, Partial<Profile> | null>): Record<string, Profile | null> =>
@@ -359,5 +361,47 @@ describe('several players on one machine', () => {
       expect(audience.spectators).toBe(1);
       expect(audience.joining).toEqual(['zoe']);
     });
+  });
+});
+
+describe('a room that is a tournament', () => {
+  const many = (n: number): Record<string, Profile | null> =>
+    profiles(Object.fromEntries(Array.from({ length: n }, (_, i) => [i === 0 ? 'host' : `u${String(i).padStart(2, '0')}`, {}])));
+
+  it('seats nobody and admits twelve users', () => {
+    const seated = reconcile(createSharedRoom('host'), many(5));
+    expect(seated.slots.filter(Boolean)).toHaveLength(4);
+    const room = reconcile({ ...seated, tournament: createTournament() }, many(14));
+    expect(room.slots).toEqual([null, null, null, null]);
+    expect(room.watchers).toHaveLength(12);
+    expect(room.watchers).toContain('host');
+    expect(userLimit(room)).toBe(12);
+    expect(userLimit(seated)).toBe(10);
+    // Back to a plain room: seats again
+    const { tournament: _gone, ...plain } = room;
+    expect(reconcile(plain, many(5)).slots.filter(Boolean)).toHaveLength(4);
+  });
+
+  it('builds the game of a table for each of its users', () => {
+    const present = profiles({ host: {}, ann: { guests: [{ id: 1, name: 'Ann 2', want: -1 }] }, bob: {}, cat: {}, dan: {} });
+    const tournament = startStage(createTournament(), present, 'host', createRng(4));
+    const room: SharedRoom = { ...createSharedRoom('host'), levelMode: 'blank', tournament };
+    const index = tournament.tables.findIndex(t => t.seats.includes('ann'));
+    const table = tournament.tables[index]!;
+    const config = buildTableConfig(room, index, 'ann')!;
+    expect(config.gameMode).toBe('ffa');
+    expect(config.levelMode).toBe('blank');
+    expect(config.players.map(p => p.slotIndex)).toEqual(table.seats.map((_, i) => i));
+    // Ann's two players are hers, with keys of their own; the others are remote
+    const mine = config.players.filter(p => p.control.type === 'local');
+    expect(mine.map(p => p.nickname).sort()).toEqual(['Ann 2', 'ann']);
+    expect(mine.every(p => p.owner === 'ann')).toBe(true);
+    expect(mine.find(p => p.nickname === 'Ann 2')!.guest).toBe(1);
+    expect(new Set(mine.map(p => (p.control.type === 'local' ? p.control.scheme : ''))).size).toBe(2);
+    expect(config.players.filter(p => p.control.type === 'remote')).toHaveLength(table.seats.length - 2);
+    // Only some seats play
+    expect(buildTableConfig(room, index, 'ann', [0])!.players).toHaveLength(1);
+    expect(buildTableConfig(room, 9, 'ann')).toBeNull();
+    expect(buildTableConfig(createSharedRoom('host'), 0, 'ann')).toBeNull();
   });
 });

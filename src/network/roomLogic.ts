@@ -6,6 +6,8 @@ import type { GameMode, LevelMode, LobbyState, PlayerSlot, SlotIndex, Spectator 
 import { aiPeerId, createEmptySlot, getSlotColor, getSlotColorName, minPlayers } from '../types/lobby';
 import type { BotDifficulty, ControlScheme, GameConfig, GamePlayer, PlayerControl } from '../types/game';
 import { SHARED_SCHEMES } from '../game/input/controlSchemes';
+import { MAX_TOURNAMENT_USERS, userOf, validTournament } from '../tournament/tournamentLogic';
+import type { TableReport, Tournament } from '../tournament/tournamentLogic';
 
 /** Per-user state: what a user asks for. Writable only by that user. */
 export interface Profile {
@@ -16,6 +18,10 @@ export interface Profile {
   joinNext?: boolean;
   /** More players on this user's machine (design/networking.md, "Several players on one machine"). */
   guests?: Guest[];
+  /** What this user's machine is: a phone is not the first choice to simulate a table. */
+  caps?: { touch?: boolean };
+  /** A tournament table's host: the rounds of its table (design/tournaments.md). */
+  report?: TableReport;
 }
 
 /** Somebody else playing on a user's machine, with a seat of their own. */
@@ -47,10 +53,17 @@ export interface SharedRoom {
   queue?: string[];
   /** Admitted users without a seat, in order of arrival (at most MAX_WATCHERS). */
   watchers?: string[];
+  /** The room is a tournament (design/tournaments.md): nobody sits in `slots`. */
+  tournament?: Tournament;
 }
 
 /** Users without a seat a room admits: each one is a connection for every participant. */
 export const MAX_WATCHERS = 6;
+
+/** Users a room admits in all: 4 seats and the watchers, or a tournament's limit */
+export function userLimit(room: SharedRoom): number {
+  return room.tournament ? MAX_TOURNAMENT_USERS : 4 + MAX_WATCHERS;
+}
 
 export const SLOT_INDEXES: SlotIndex[] = [0, 1, 2, 3];
 export const MAX_NAME_LENGTH = 24;
@@ -109,8 +122,9 @@ const sameList = (a: readonly unknown[] | undefined, b: readonly unknown[]): boo
  * `planNextRound` (design/spectators.md).
  */
 export function reconcile(room: SharedRoom, profiles: Readonly<Record<string, Profile | null>>): SharedRoom {
-  const slots = room.slots.map(s => (s ? { ...s } : null));
-  const inLobby = room.phase === 'lobby';
+  // In a tournament nobody sits here: the tables have the seats
+  const slots = room.tournament ? [null, null, null, null] : room.slots.map(s => (s ? { ...s } : null));
+  const inLobby = room.phase === 'lobby' && !room.tournament;
   // A user's own seat (their guests have seats of their own)
   const seatOf = (userId: string): number => slots.findIndex(s => s?.userId === userId && !s.guest);
   const wasSeated = new Set(room.slots.map(s => s?.userId).filter((id): id is string => !!id));
@@ -189,7 +203,7 @@ export function reconcile(room: SharedRoom, profiles: Readonly<Record<string, Pr
   const watchers = (room.watchers ?? []).filter(unseated);
   for (const userId of Object.keys(profiles)) {
     if (!unseated(userId) || watchers.includes(userId)) continue;
-    if (known.has(userId) || watchers.length < MAX_WATCHERS) watchers.push(userId);
+    if (known.has(userId) || watchers.length < (room.tournament ? MAX_TOURNAMENT_USERS : MAX_WATCHERS)) watchers.push(userId);
   }
 
   if (JSON.stringify(slots) === JSON.stringify(room.slots) &&
@@ -355,6 +369,33 @@ export function buildGameConfig(room: SharedRoom, selfId: string): GameConfig {
     });
   }
   return { players, gameMode: room.gameMode, levelMode: room.levelMode };
+}
+
+/**
+ * Game configuration of a table of the tournament's stage in progress, as seen by one
+ * user. `seats`: the seats that play (all of them by default). Null if there is no such
+ * table.
+ */
+export function buildTableConfig(room: SharedRoom, tableIndex: number, selfId: string, seats?: readonly number[]): GameConfig | null {
+  const tournament = validTournament(room.tournament);
+  const table = tournament?.tables[tableIndex];
+  if (!tournament || !table) return null;
+  const mine = table.seats.map((pid, seat) => (userOf(pid) === selfId ? seat : -1)).filter(seat => seat >= 0);
+  const players: GamePlayer[] = [];
+  table.seats.forEach((pid, seat) => {
+    if (seat > 3 || (seats && !seats.includes(seat))) return;
+    const owner = userOf(pid);
+    const guest = Number(pid.split('#')[1]);
+    players.push({
+      slotIndex: seat as SlotIndex,
+      nickname: sanitizeName(tournament.players[pid]?.name),
+      color: getSlotColor('ffa', seat as SlotIndex),
+      control: owner === selfId ? { type: 'local', scheme: localScheme(mine.indexOf(seat), mine.length) } : { type: 'remote' },
+      owner,
+      ...(guest > 0 && { guest }),
+    });
+  });
+  return { players, gameMode: 'ffa', levelMode: room.levelMode };
 }
 
 /** The keys of the `index`-th of `count` players on one machine. */
