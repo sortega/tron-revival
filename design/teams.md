@@ -44,8 +44,8 @@ score is derived from it wherever it is shown.
   colours (purple, brown, purple, brown — `sidebar_team` in the sprite atlas) instead of
   the free-for-all red/green/blue/yellow. The image is derived from the free-for-all one
   with `scripts/make-team-sidebar.mjs`, keeping its textures. Dead and empty slots are
-  grey as in free-for-all (an empty slot fully; a dead player's 90 % of the way, so that a
-  trace of its colour stays: 2026-12-16).
+  grey as in free-for-all (an empty slot fully; a dead player's 70 % of the way, so that
+  some of its colour stays: 2026-12-16).
 
 ## Other team rules
 
