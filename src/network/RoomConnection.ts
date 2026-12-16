@@ -18,7 +18,7 @@ import {
 } from './roomLogic';
 import {
   acceptedRounds, clampStage, closeStage, createTournament, endTournament, foldReports, participants, planTableRound,
-  startStage, tableOfUser, userOf, validTournament, addBot, removeBot, setBotLevel, canStartStage, isBot,
+  startStage, tableOfUser, userOf, validTournament, stageKey, addBot, removeBot, setBotLevel, canStartStage, isBot,
 } from '../tournament/tournamentLogic';
 import type { BotLevel, TableReport, Tournament, TournamentTable } from '../tournament/tournamentLogic';
 import { createRng, randomSeed } from '../game/rng';
@@ -99,6 +99,9 @@ export interface TableSeat {
   done: boolean;
   /** The stage was already being played when this tab arrived (a reload, a late join). */
   resume: boolean;
+  /** The tournament's id, and what tells this stage from any other. */
+  id: string;
+  key: string;
   stageMs: number;
 }
 
@@ -162,8 +165,8 @@ export class RoomConnection {
   // was being played when this tab arrived (0: none)
   private tableHostTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private tableHostsGone = new Set<string>();
-  private joinedStage = 0;
-  private leftStage = 0;        // The stage whose table this machine has left
+  private joinedStage = '';     // As a `stageKey`; so is the next
+  private leftStage = '';       // The stage whose table this machine has left
   private myProfile: Profile;
   private chat: ChatMessage[] = [];
   private chatSeq = 0;
@@ -236,19 +239,20 @@ export class RoomConnection {
     const table = tournament.tables[index];
     if (!table) return null;
     const reported = table.hostId === this.selfId ? this.myProfile.report : this.profiles?.get(table.hostId)?.report;
-    const done = table.done === true || this.leftStage === tournament.stage ||
+    const done = table.done === true || this.leftStage === stageKey(tournament) ||
       (acceptedRounds(tournament, index, table.hostId, reported) !== null && reported?.done === true);
     return {
       stage: tournament.stage, index, table, host: table.hostId === this.selfId, done,
-      resume: this.joinedStage === tournament.stage, stageMs: tournament.stageMs,
+      resume: this.joinedStage === stageKey(tournament), stageMs: tournament.stageMs,
+      key: stageKey(tournament), id: tournament.id,
     };
   }
 
   /** Who can play at a table now: its users who are in the room, and its bots. */
   tablePresent(table: TournamentTable): number {
     const present = this.presentUsers();
-    return new Set(table.seats.filter(pid => !isBot(pid)).map(userOf).filter(id => present.has(id))).size +
-      table.seats.filter(isBot).length;
+    // (players, not machines: two on one machine are two)
+    return table.seats.filter(pid => isBot(pid) || present.has(userOf(pid))).length;
   }
 
   /** A stage could start now: two to play, one of them a human. */
@@ -326,16 +330,16 @@ export class RoomConnection {
   // A table host that comes back (a reload) has lost the simulation: its table is over
   private declareLostTable(): void {
     const tournament = validTournament(this.current?.tournament);
-    if (!tournament || tournament.status !== 'playing' || this.joinedStage !== tournament.stage || !this.selfId) return;
+    if (!tournament || tournament.status !== 'playing' || this.joinedStage !== stageKey(tournament) || !this.selfId) return;
     const index = tournament.tables.findIndex(t => t.hostId === this.selfId && !t.done);
-    if (index < 0 || this.myProfile.report?.stage === tournament.stage) return;
-    this.myProfile = { ...this.myProfile, report: { stage: tournament.stage, table: index, rounds: tournament.tables[index]!.rounds, done: true } };
+    if (index < 0 || (this.myProfile.report?.id === tournament.id && this.myProfile.report.stage === tournament.stage)) return;
+    this.myProfile = { ...this.myProfile, report: { id: tournament.id, stage: tournament.stage, table: index, rounds: tournament.tables[index]!.rounds, done: true, failed: true } };
     void this.profiles?.set(this.myProfile);
   }
 
   /** The game of a table is over on this machine: nothing of it is left in the room's plumbing. */
-  endTableGame(): void {
-    this.leftStage = this.getTournament()?.stage ?? 0;
+  endTableGame(key: string): void {
+    this.leftStage = key;
     this.activeRoster = null;
     this.nextPlayersListener = null;
     this.snapshotProvider = null;
@@ -658,7 +662,7 @@ export class RoomConnection {
 
     if (!previous) {
       const tournament = validTournament(value.tournament);
-      if (tournament?.status === 'playing') this.joinedStage = tournament.stage;
+      if (tournament?.status === 'playing') this.joinedStage = stageKey(tournament);
       this.declareLostTable();
     }
 
@@ -747,8 +751,12 @@ export class RoomConnection {
     }
     if (room.tournament) {
       // A tournament table: its players, and nobody watches
-      this.playerTargets = Object.keys(this.room.getUsers()).filter(id => id !== this.selfId && this.activeRoster!.has(id));
-      this.watcherTargets = [];
+      // ...except one of its users who came back while a round is played without them:
+      // they watch it until the next one
+      const here = Object.keys(this.room.getUsers()).filter(id => id !== this.selfId);
+      const atTable = new Set(this.getTableSeat()?.table.seats.map(userOf));
+      this.playerTargets = here.filter(id => this.activeRoster!.has(id));
+      this.watcherTargets = here.filter(id => !this.activeRoster!.has(id) && atTable.has(id));
       return;
     }
     const profiles = this.presentProfiles();

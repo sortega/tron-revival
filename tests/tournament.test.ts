@@ -10,7 +10,7 @@ import { PlacementTracker, formatRound, parseRound } from '../src/tournament/pla
 import type { TrackedFrame } from '../src/tournament/placements';
 import {
   acceptedRounds, closeStage, createTournament, endTournament, foldReports, participants, planTableRound,
-  standingsOf, startStage, tableOfUser, validTournament, addBot, removeBot, setBotLevel, canStartStage, namesLocked, botPid,
+  standingsOf, startStage, tableOfUser, validTournament, stageKey, addBot, removeBot, setBotLevel, canStartStage, namesLocked, botPid,
 } from '../src/tournament/tournamentLogic';
 import type { ParticipantProfile, Tournament } from '../src/tournament/tournamentLogic';
 
@@ -195,10 +195,11 @@ describe('a tournament', () => {
     const [first] = t.tables;
     const host = first!.hostId;
     const other = first!.seats.find(pid => pid !== host)!;
-    const report = { stage: 1, table: 0, rounds: ['0|1|2', '2|01'] };
+    const report = { id: t.id, stage: 1, table: 0, rounds: ['0|1|2', '2|01'] };
     expect(acceptedRounds(t, 0, host, report)).toEqual(report.rounds);
     expect(acceptedRounds(t, 0, other, report)).toBeNull();                              // Not the host
     expect(acceptedRounds(t, 0, host, { ...report, stage: 2 })).toBeNull();              // Another stage
+    expect(acceptedRounds(t, 0, host, { ...report, id: 'other' })).toBeNull();           // Another tournament
     expect(acceptedRounds(t, 0, host, { ...report, table: 1 })).toBeNull();              // Another table
     expect(acceptedRounds(t, 0, host, { ...report, rounds: ['0|1|3'] })).toBeNull();     // No seat 3 at a table of 3
     expect(acceptedRounds(t, 0, host, { ...report, rounds: 'x' })).toBeNull();
@@ -215,7 +216,7 @@ describe('a tournament', () => {
   it('shows live standings, and commits them when every table is done', () => {
     const t = playing();
     const reports = (done: boolean): Record<string, Partial<ParticipantProfile>> => Object.fromEntries(t.tables.map((table, i) =>
-      [table.hostId, { report: { stage: 1, table: i, rounds: [table.seats.length === 3 ? '0|1|2' : '0|1'], ...(done && { done: true }) } }]));
+      [table.hostId, { report: { id: t.id, stage: 1, table: i, rounds: [table.seats.length === 3 ? '0|1|2' : '0|1'], ...(done && { done: true }) } }]));
     const live = foldReports(t, here('abcde', reports(false)));
     expect(live.status).toBe('playing');
     expect(Object.values(live.players).every(p => p.rounds === 0)).toBe(true);           // Not committed yet
@@ -248,7 +249,7 @@ describe('a tournament', () => {
   it('draws the next stage by level, with newcomers and without who left', () => {
     let t = playing('abcdefg');
     const reports = Object.fromEntries(t.tables.map((table, i) =>
-      [table.hostId, { report: { stage: 1, table: i, rounds: [table.seats.map((_, s) => s).join('|')], done: true } }]));
+      [table.hostId, { report: { id: t.id, stage: 1, table: i, rounds: [table.seats.map((_, s) => s).join('|')], done: true } }]));
     t = foldReports(t, here('abcdefg', reports));
     expect(t.status).toBe('standings');
     const order = standingsOf(t).map(r => r.pid);
@@ -263,6 +264,49 @@ describe('a tournament', () => {
     // The two winners of the first stage now meet
     expect(next.tables[0]!.seats).toEqual(expect.arrayContaining(order.slice(0, 2)));
     expect(next.tables.every(table => table.rounds.length === 0 && !table.done)).toBe(true);
+  });
+
+  it('does not take the reports of the tournament before for those of a new one', () => {
+    // One table, the same host and the same stage number in both tournaments
+    const first = startStage(createTournament(60_000), here('ab'), 'a', createRng(1));
+    const old = { id: first.id, stage: 1, table: 0, rounds: ['0|1', '0|1', '0|1'], done: true };
+    const ended = endTournament(foldReports(first, here('ab', { [first.tables[0]!.hostId]: { report: old } })));
+    expect(ended.status).toBe('ended');
+    const again = startStage(ended, here('ab'), 'a', createRng(2));
+    expect(again.stage).toBe(1);
+    expect(again.id).not.toBe(first.id);
+    expect(stageKey(again)).not.toBe(stageKey(first));
+    // The host's old report is still in its profile when the new stage starts
+    const host = again.tables[0]!.hostId;
+    expect(foldReports(again, here('ab', { [host]: { report: old } }))).toBe(again);
+    // Nor after switching the tournament off and on
+    const fresh = startStage(createTournament(60_000), here('ab'), 'a', createRng(1));
+    expect(fresh.id).not.toBe(first.id);
+    expect(acceptedRounds(fresh, 0, fresh.tables[0]!.hostId, old)).toBeNull();
+  });
+
+  it('counts a table host who came back without the game as one who failed', () => {
+    const t = startStage(createTournament(60_000), here('abcde'), 'a', createRng(3));
+    const host = t.tables[0]!.hostId;
+    const lost = { id: t.id, stage: 1, table: 0, rounds: [], done: true, failed: true };
+    const after = foldReports(t, here('abcde', { [host]: { report: lost } }));
+    expect(after.tables[0]!.done).toBe(true);
+    expect(after.players[host]!.hostFails).toBe(1);
+    // A table that just ended is not a failure
+    const other = t.tables[1]!.hostId;
+    const ended = foldReports(t, here('abcde', { [other]: { report: { id: t.id, stage: 1, table: 1, rounds: ['0|1'], done: true } } }));
+    expect(ended.players[other]!.hostFails).toBeUndefined();
+  });
+
+  it('does not trust what a profile says of its players', () => {
+    const odd = { name: 7, want: -1, guests: [{ id: 'x', name: 3 }] } as unknown as ParticipantProfile;
+    expect(participants({ a: odd })).toEqual([{ pid: 'a', name: 'Player' }]);
+    const spaced = { name: '  Ana   la   ' + 'x'.repeat(40), want: -1, guests: [{ id: 2, name: '' }] } as ParticipantProfile;
+    const [ana, extra] = participants({ a: spaced });
+    expect(ana!.name).toHaveLength(24);
+    expect(ana!.name.startsWith('Ana la x')).toBe(true);
+    expect(extra).toEqual({ pid: 'a#2', name: `${ana!.name} 2` });
+    expect(participants({ a: { name: 'A', want: -1, guests: 'no' as unknown as [] } })).toEqual([{ pid: 'a', name: 'A' }]);
   });
 
   it('ends, and a new one starts everybody again', () => {
@@ -320,7 +364,7 @@ describe('a tournament', () => {
     const table = playing.tables.findIndex(x => x.seats.includes(botPid(1)));
     const seat = playing.tables[table]!.seats.indexOf(botPid(1));
     const others = playing.tables[table]!.seats.map((_, i) => i).filter(i => i !== seat).join('');
-    const done = closeStage(foldReports(playing, here('abc', { [playing.tables[table]!.hostId]: { report: { stage: 1, table, rounds: [`${seat}|${others}`] } } })));
+    const done = closeStage(foldReports(playing, here('abc', { [playing.tables[table]!.hostId]: { report: { id: playing.id, stage: 1, table, rounds: [`${seat}|${others}`] } } })));
     expect(standingsOf(done)[0]).toMatchObject({ pid: botPid(1), wins: 1, bot: 'easy' });
   });
 
@@ -375,5 +419,7 @@ describe('a table whose time is up', () => {
     for (let i = 0; i < FORCE_AFTER_TICKS + FORCE_ROUND_TICKS + 10; i++) game.tick(inputs({ action: true }, {}));
     expect(game.phase).toBe('waiting_ready');
     expect(game.currentRound).toBe(1);
+    // ...and no forced round is announced
+    expect(game.serialize().match.forcing).toBeUndefined();
   });
 });

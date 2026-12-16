@@ -1877,8 +1877,12 @@ export class TronGameState {
     const next = this.nextPlayers;
     const staying = next === null ? this.playerConfigs : this.playerConfigs.filter(c =>
       next.some(n => n.slotIndex === c.slotIndex && n.owner === c.owner));
-    // A table of a tournament whose time is up plays no more rounds (design/tournaments.md)
-    if (this.holdNextRound) return;
+    // A table of a tournament whose time is up plays no more rounds (design/tournaments.md),
+    // and nothing announces one
+    if (this.holdNextRound) {
+      this.forcing = undefined;
+      return;
+    }
     if (forced || (staying.every(c => this.playersReady.has(c.slotIndex)) && (staying.length > 0 || !locked))) {
       this.holdTicks.clear();
       this.holding.clear();

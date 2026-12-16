@@ -92,6 +92,7 @@ the same people at every stage, with its own signalling and its own way to fail.
 
 ```ts
 interface Tournament {
+  id: string;                          // Another for every tournament of the room
   bots?: { id: number; level: 'easy' | 'normal' | 'hard' }[];
   status: 'setup' | 'playing' | 'standings' | 'ended';
   stage: number;                       // 0 before the first
@@ -112,8 +113,9 @@ interface TournamentTable {
   groups separated by `|`, a `!` after a seat that died a ridiculous death —
   `"2|01|3!"`: seat 2 survived, 0 and 1 died together, 3 died first and ridiculously.
 - The **table host reports** in its own profile (per-user state, which only it can
-  write): `report: { stage, table, rounds, done? }`. The organiser copies the rounds of a
-  valid report (right stage, right table, from that table's host, well-formed) into the
+  write): `report: { id, stage, table, rounds, done?, failed? }`. The organiser copies the
+  rounds of a valid report (right tournament, right stage, right table, from that table's
+  host, well-formed) into the
   room state, so they outlive the reporter. Every client computes the **live standings**
   from `players` and the rounds so far with the same pure function (`standingsOf`).
 - **Stage clock**: the room state carries only the length. Each table host counts from
@@ -133,13 +135,23 @@ seats of users who are not in the room at that moment (`planTableRound`), so tha
 somebody who vanished does not hold up the ready-up; they get their seat back if they
 return. No fill-in bots are added; the table's own bots always play.
 
+### Telling stages apart
+
+Stages are numbered from 1 in every tournament, and a room can hold one tournament after
+another. What a client remembers about a stage (the table it left, the stage that was on
+when it arrived) and what a table host reports are therefore tied to the tournament's
+`id` as well as to the stage number (`stageKey`): without it, the first stage of a second
+tournament was taken for the first stage of the first — nobody sat down, and the old
+rounds of a host were counted again (found in the audit of 2026-12-17). A table records at
+most 400 rounds in a stage.
+
 ### When things go wrong
 
 | What | Then |
 |------|------|
-| A table host leaves, reloads or vanishes for 10 s | The table is over: the rounds reported count, its players wait for the next stage. That host is passed over next time (`hostFails`) |
-| A player leaves | The table goes on without them; fewer than 2 left ends the table. They are not in the next draw |
-| A player reloads | They come back to their table through the snapshot, as in any game |
+| A table host leaves, reloads or vanishes for 10 s | The table is over: the rounds reported count, its players wait for the next stage. That host is passed over next time (`hostFails`: counted when it vanishes, and when it comes back without the game and says so with `failed`) |
+| A player leaves | The table goes on without them; fewer than 2 players left **for 10 s** ends the table (a reload is shorter). They are not in the next draw |
+| A player reloads | They come back to their table through the snapshot, as in any game (asked for twice if the table host is not reachable at once). If a round started without them meanwhile, they watch it and play the next |
 | Somebody arrives during a stage | They wait, and are in the next draw |
 | The organiser presses END STAGE NOW | Tables not done are closed as they are |
 | The organiser leaves | The room closes, as always. Everybody is back at the menu |

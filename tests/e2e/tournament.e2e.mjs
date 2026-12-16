@@ -172,6 +172,19 @@ try {
   check('the organiser ends the tournament: final standings', true, (await host.textContent('#standingsTitle')).trim());
   if (shots) await host.screenshot({ path: `${shots}/tournament-final.png` });
 
+  // A new tournament in the same room: its first stage has the number of the old one's
+  // first, and nobody may take it for a stage they have already played and left
+  const still = pages.filter(page => !page.isClosed());
+  await host.click('#stageStartBtn');
+  let entered = 0;
+  for (const page of still) {
+    await page.waitForSelector('#gameCanvas', { timeout: 30000 }).then(() => { entered++; }, () => {});
+  }
+  const renewed = (await info(host)).tournament;
+  check('a new tournament starts, and everybody sits at a table again', entered === still.length && renewed.stage === 1 &&
+    renewed.status === 'playing' && renewed.tables.every(t => t.rounds.length === 0 && !t.done) &&
+    Object.values(renewed.players).every(p => p.rounds === 0), `${entered}/${still.length} at a table, stage ${renewed.stage}`);
+
   driving = false;
   await driver;
   for (const page of pages) if (!page.isClosed()) await page.context().close();

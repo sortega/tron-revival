@@ -34,6 +34,8 @@ export interface TournamentTable {
 }
 
 export interface Tournament {
+  /** Tells this tournament from the one before in the same room (stages count from 1 in each) */
+  id: string;
   bots?: TournamentBot[];
   status: 'setup' | 'playing' | 'standings' | 'ended';
   stage: number;
@@ -43,7 +45,17 @@ export interface Tournament {
 }
 
 /** What a table host publishes in its profile */
-export interface TableReport { stage: number; table: number; rounds: string[]; done?: boolean }
+export interface TableReport {
+  id: string;            // Of the tournament
+  stage: number;
+  table: number;
+  rounds: string[];
+  done?: boolean;
+  failed?: boolean;      // Done because the host lost the game (a reload), not because it ended
+}
+
+/** What tells a stage from any other, of this tournament or of another */
+export const stageKey = (tournament: Tournament): string => `${tournament.id}:${tournament.stage}`;
 
 /** What the logic needs of a user's profile */
 export interface ParticipantProfile {
@@ -59,12 +71,14 @@ export const MAX_TOURNAMENT_USERS = 12;
 export const MIN_STAGE_MS = 5_000;           // Tests play stages of seconds
 export const MAX_STAGE_MS = 30 * 60_000;
 export const DEFAULT_STAGE_MS = 5 * 60_000;
-const MAX_ROUNDS = 400;                      // Of one table in one stage
+export const MAX_ROUNDS = 400;               // Of one table in one stage
 
 export const userOf = (pid: string): string => pid.split('#')[0]!;
 
-export function createTournament(stageMs = DEFAULT_STAGE_MS): Tournament {
-  return { status: 'setup', stage: 0, stageMs: clampStage(stageMs), players: {}, tables: [] };
+const newId = (random: () => number = Math.random): string => Math.floor(random() * 0x7fffffff).toString(36);
+
+export function createTournament(stageMs = DEFAULT_STAGE_MS, id = newId()): Tournament {
+  return { id, status: 'setup', stage: 0, stageMs: clampStage(stageMs), players: {}, tables: [] };
 }
 
 export function clampStage(ms: number): number {
@@ -74,11 +88,19 @@ export function clampStage(ms: number): number {
 /** The participants a user brings: themself and at most one more player on their machine */
 export function participantsOf(userId: string, profile: ParticipantProfile | null | undefined): { pid: string; name: string }[] {
   if (!profile || profile.want === null) return [];
-  const guest = profile.guests?.[0];
+  // (somebody else wrote the profile: nothing in it is taken as it comes)
+  const name = cleanName(profile.name, 'Player');
+  const guest = Array.isArray(profile.guests) ? profile.guests[0] : undefined;
+  const extra = guest && Number.isInteger(guest.id) && guest.id > 0;
   return [
-    { pid: userId, name: profile.name },
-    ...(guest ? [{ pid: `${userId}#${guest.id}`, name: guest.name }] : []),
+    { pid: userId, name },
+    ...(extra ? [{ pid: `${userId}#${guest.id}`, name: cleanName(guest.name, `${name} 2`) }] : []),
   ];
+}
+
+function cleanName(name: unknown, fallback: string): string {
+  const text = typeof name === 'string' ? name.replace(/\s+/g, ' ').trim().slice(0, 24) : '';
+  return text || fallback;
 }
 
 /** Everybody who would play a stage starting now, in a stable order */
@@ -150,6 +172,8 @@ export function startStage(
   const drawn = first ? drawRandom(units, rng, organiserId)
     : drawByLevel(units, tournament.tables.map(t => t.seats), organiserId);
   return {
+    // A new tournament after an ended one is another tournament
+    id: tournament.status === 'ended' ? newId(rng) : tournament.id,
     status: 'playing',
     stage: first ? 1 : tournament.stage + 1,
     stageMs: tournament.stageMs,
@@ -168,7 +192,7 @@ export function acceptedRounds(tournament: Tournament, tableIndex: number, repor
   const table = tournament.tables[tableIndex];
   const r = report as Partial<TableReport> | null | undefined;
   if (!table || !r || typeof r !== 'object' || table.hostId !== reporterId) return null;
-  if (r.stage !== tournament.stage || r.table !== tableIndex || !Array.isArray(r.rounds) || r.rounds.length > MAX_ROUNDS) return null;
+  if (r.id !== tournament.id || r.stage !== tournament.stage || r.table !== tableIndex || !Array.isArray(r.rounds) || r.rounds.length > MAX_ROUNDS) return null;
   if (!r.rounds.every(round => parseRound(round, table.seats.length) !== null)) return null;
   return r.rounds as string[];
 }
@@ -190,8 +214,9 @@ export function foldReports(
     const rounds = acceptedRounds(tournament, index, table.hostId, report);
     // Rounds are only ever added
     const next = rounds && rounds.length > table.rounds.length ? rounds : table.rounds;
-    const failed = gone.has(table.hostId);
-    const done = failed || (rounds !== null && report?.done === true);
+    const done = gone.has(table.hostId) || (rounds !== null && report?.done === true);
+    // The host vanished, or came back without the game (a reload)
+    const failed = gone.has(table.hostId) || (rounds !== null && report?.done === true && report.failed === true);
     if (next === table.rounds && !done) return table;
     changed = true;
     if (failed) {
@@ -280,7 +305,7 @@ export function planTableRound(table: TournamentTable, present: ReadonlySet<stri
 export function validTournament(value: unknown): Tournament | null {
   const t = value as Partial<Tournament> | null | undefined;
   if (!t || typeof t !== 'object' || !['setup', 'playing', 'standings', 'ended'].includes(t.status as string)) return null;
-  if (typeof t.stage !== 'number' || typeof t.stageMs !== 'number' || !t.players || typeof t.players !== 'object' || !Array.isArray(t.tables)) return null;
+  if (typeof t.id !== 'string' || typeof t.stage !== 'number' || typeof t.stageMs !== 'number' || !t.players || typeof t.players !== 'object' || !Array.isArray(t.tables)) return null;
   for (const table of t.tables) {
     if (!table || typeof table.hostId !== 'string' || !Array.isArray(table.seats) || !Array.isArray(table.rounds)) return null;
     if (table.seats.length < 1 || table.seats.length > 4 || !table.seats.every(s => typeof s === 'string')) return null;

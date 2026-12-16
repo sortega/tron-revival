@@ -23,7 +23,7 @@ import { qrSvg } from '../util/qr';
 import { peopleBucket, track } from '../util/stats';
 import { tournamentActionHtml, tournamentOptionsHtml, tournamentPanelHtml } from './tournamentViews';
 import { PlacementTracker } from '../tournament/placements';
-import { namesLocked } from '../tournament/tournamentLogic';
+import { MAX_ROUNDS, namesLocked } from '../tournament/tournamentLogic';
 import type { TableReport } from '../tournament/tournamentLogic';
 import type { TableSeat } from '../network/RoomConnection';
 import { uniqueNamesGenerator, adjectives, animals } from 'unique-names-generator';
@@ -45,6 +45,9 @@ function generateNickname(): string {
 
 // A table that has stopped stays on screen this long (design/tournaments.md)
 const TABLE_OVER_MS = 6000;
+// A table host alone at its table for this long stops it; a reload of the others is shorter
+const TABLE_ALONE_MS = 10_000;
+const SNAPSHOT_RETRY_MS = 2000;
 
 export class NetworkLobby implements Screen {
   private container: HTMLElement;
@@ -766,6 +769,7 @@ export class NetworkLobby implements Screen {
     const transport = DEBUG_LAG ? new LaggedTransport(base, DEBUG_LAG) : base;
     const endsAt = performance.now() + seat.stageMs;
     const timers: ReturnType<typeof setTimeout>[] = [];
+    let aloneTimer: ReturnType<typeof setTimeout> | null = null;
     let leaving = false;     // The table has stopped: the room's screen is a few seconds away
     let gone = false;
 
@@ -777,7 +781,7 @@ export class NetworkLobby implements Screen {
     let session: GameSession;
     if (seat.host) {
       const tracker = new PlacementTracker();
-      const report: TableReport = { stage: seat.stage, table: seat.index, rounds: [] };
+      const report: TableReport = { id: seat.id, stage: seat.stage, table: seat.index, rounds: [] };
       const publish = (): void => room.publishReport({ ...report, rounds: [...report.rounds] });
       let between = false;   // Between rounds: stopping now loses nothing
       finish = () => {
@@ -791,7 +795,7 @@ export class NetworkLobby implements Screen {
           between = frame.round.phase === 'waiting_ready';
           const round = tracker.feed(frame);
           if (round) {
-            report.rounds.push(round);
+            if (report.rounds.length < MAX_ROUNDS) report.rounds.push(round);
             if (stopped) report.done = true;
             publish();
           } else if (stopped && between) finish();
@@ -812,7 +816,15 @@ export class NetworkLobby implements Screen {
     } else {
       const mine = config.players.filter(p => p.control.type === 'local').map(p => p.slotIndex);
       const guest = new GuestSession(transport, mine, config.players, { awaitSnapshot: seat.resume, selfId: room.getSelfId() ?? undefined });
-      if (seat.resume) void room.requestSnapshot().then(data => (data ? guest.loadSnapshot(data) : guest.skipSnapshot()));
+      if (seat.resume) {
+        // The table host may not be connected to us yet (the room's state came from
+        // somebody else): ask again once before giving the picture up
+        void room.requestSnapshot()
+          .then(data => data ?? new Promise<Uint8Array | null>((resolve) => {
+            timers.push(setTimeout(() => void room.requestSnapshot().then(resolve), SNAPSHOT_RETRY_MS));
+          }))
+          .then(data => (data ? guest.loadSnapshot(data) : guest.skipSnapshot()));
+      }
       session = guest;
     }
 
@@ -820,7 +832,7 @@ export class NetworkLobby implements Screen {
       if (gone) return;
       gone = true;
       for (const timer of timers) clearTimeout(timer);
-      room.endTableGame();
+      room.endTableGame(seat.key);
       room.setCallbacks({});
       screenManager.showNetworkLobby({ room });
     };
@@ -828,13 +840,31 @@ export class NetworkLobby implements Screen {
     room.setCallbacks({
       onLobbyUpdate: () => {
         const now = room.getTableSeat();
-        const same = now !== null && now.stage === seat.stage && now.index === seat.index;
-        // Alone at the table: nothing to play
-        if (same && seat.host && room.tablePresent(now.table) < 2) stop();
-        if (leaving || (same && !now.done)) return;
+        const same = now !== null && now.key === seat.key && now.index === seat.index;
+        // The stage is over, or another has started already: nothing to wait for
+        if (!same) {
+          // (a table that has stopped keeps its few seconds when it is the stage that ended)
+          if (leaving && room.getTournament()?.status !== 'playing') return;
+          return backToRoom();
+        }
+        // Alone at the table for a while (a reload is not that): nothing to play
+        if (seat.host) {
+          const alone = room.tablePresent(now.table) < 2;
+          if (!alone && aloneTimer !== null) {
+            clearTimeout(aloneTimer);
+            aloneTimer = null;
+          } else if (alone && aloneTimer === null && !stopped) {
+            aloneTimer = setTimeout(() => {
+              const seatNow = room.getTableSeat();
+              if (seatNow && room.tablePresent(seatNow.table) < 2) stop();
+            }, TABLE_ALONE_MS);
+            timers.push(aloneTimer);
+          }
+        }
+        if (leaving || !now.done) return;
         leaving = true;
         // Time to see how the last round ended
-        timers.push(setTimeout(backToRoom, same ? TABLE_OVER_MS : 0));
+        timers.push(setTimeout(backToRoom, TABLE_OVER_MS));
       },
       onClosed: (reason) => {
         for (const timer of timers) clearTimeout(timer);
