@@ -41,7 +41,7 @@ const BOT_ICON_Y = 80;
 /** How far the side panel of a dead player goes towards the grey panel (1 = all the way, as an empty slot) */
 const DEAD_GREY = 0.7;
 /** How light the grey panel is, against the strongest colour of each pixel of the coloured one */
-const GREY_PANEL_LEVEL = 0.55;
+const GREY_PANEL_LEVEL = 0.3;
 
 export class TronRenderer {
   private readonly canvas: HTMLCanvasElement;
@@ -124,14 +124,14 @@ export class TronRenderer {
     this.canvas.style.imageRendering = 'pixelated';
 
     if (backdrop) {
-      this.resizeHandler = () => {}; // Sized by the caller
+      this.resizeHandler = () => { }; // Sized by the caller
     } else if (fullscreen) {
       // Mobile: fill container, CSS handles sizing
       this.canvas.style.width = '100%';
       this.canvas.style.height = '100%';
       this.canvas.style.objectFit = 'contain';
       this.canvas.style.border = 'none';
-      this.resizeHandler = () => {}; // No resize needed
+      this.resizeHandler = () => { }; // No resize needed
     } else {
       // Desktop: scale with constraints; the whole screen when the container is in full
       // screen (design/full-screen.md)
