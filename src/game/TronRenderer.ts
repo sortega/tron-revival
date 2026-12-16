@@ -288,11 +288,13 @@ export class TronRenderer {
 
       // Top sprite: left to right at y=100
       const topX = progress - 100;  // Start off-screen left
-      this.spriteAtlas.draw(this.ctx, 'color_blind_to_left', topX, 100);
+      // ("Daltonismo" in Spanish, the original's; "Daltonism" otherwise: design/i18n.md)
+      const banner = getLocale() === 'es' ? '' : '_en';
+      this.spriteAtlas.draw(this.ctx, `color_blind_to_left${banner}`, topX, 100);
 
       // Bottom sprite: right to left at y=PLAY_HEIGHT-100
       const bottomX = PLAY_WIDTH - progress + 100;  // Start off-screen right
-      this.spriteAtlas.draw(this.ctx, 'color_blind_to_right', bottomX, PLAY_HEIGHT - 100);
+      this.spriteAtlas.draw(this.ctx, `color_blind_to_right${banner}`, bottomX, PLAY_HEIGHT - 100);
     }
 
     // Two bombs collided: the arena goes white and comes back (design/projectiles.md).
@@ -857,21 +859,9 @@ export class TronRenderer {
       // the robot head, which goes on top of it
       const ridiculous = !!player && !!playerState && this.ridiculousDeathSlots.has(slotIndex) &&
         !!this.spriteAtlas?.isLoaded();
-      if (ridiculous && getLocale() === 'es') {
-        // The original's sign, lettering and all
-        this.spriteAtlas!.draw(ctx, 'ridiculous_death', panelX + STATUS_WIDTH / 2, y + slotHeight / 2);
-      } else if (ridiculous) {
-        // In other languages the same sign is written: two lines up the slot, in black
-        ctx.save();
-        ctx.translate(panelX + STATUS_WIDTH / 2, y + slotHeight / 2);
-        ctx.rotate(-Math.PI / 2);
-        ctx.fillStyle = '#000';
-        ctx.font = 'bold 25px Rockwell, "Roboto Slab", "Courier New", serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(i18n('round.sign1'), -18, -11, slotHeight - 8);
-        ctx.fillText(i18n('round.sign2'), 14, 12, slotHeight - 8);
-        ctx.restore();
+      if (ridiculous) {
+        // The original's sign in Spanish; in English one drawn like it (design/i18n.md)
+        this.spriteAtlas!.draw(ctx, getLocale() === 'es' ? 'ridiculous_death' : 'dumb_death', panelX + STATUS_WIDTH / 2, y + slotHeight / 2);
       }
 
       // A robot head marks a bot, one face per difficulty; it goes grey with the panel

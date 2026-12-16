@@ -254,8 +254,6 @@ export const es: Messages = {
   'round.pressFirst': 'Pulsa ACCIÓN cuando estés listo',   // Antes de la primera ronda
   'round.pressAgain': '¿Otra? Pulsa ACCIÓN',               // Después de una ronda
   'round.ridiculous': 'MUERTE RIDÍCULA',                   // En el lateral de la repetición
-  'round.sign1': 'Muerte',                                 // El cartel del panel lateral (en español se usa el dibujo original)
-  'round.sign2': 'ridícula',
   'round.forcing': 'Forzando otra ronda en {n} s',         // Acción mantenida por el anfitrión
   'round.and': '{a} y {b}',
   'round.watching': '👁 {n} mirando',

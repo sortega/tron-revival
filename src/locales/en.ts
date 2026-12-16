@@ -251,8 +251,6 @@ export const en = {
   'round.pressFirst': 'Press ACTION when ready',       // Before the first round
   'round.pressAgain': 'Press ACTION when ready',       // After a round
   'round.ridiculous': 'DUMB DEATH',                    // Up the side of the replay of one
-  'round.sign1': 'Dumb',                               // The sign over the side panel, in two lines
-  'round.sign2': 'death',
   'round.forcing': 'Forcing new round in {n}s',        // Action kept pressed by the host
   'round.and': '{a} and {b}',
   'round.watching': '👁 {n} watching',
