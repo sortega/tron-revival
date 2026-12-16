@@ -39,7 +39,7 @@ export const en = {
   'tournament.col.rating': 'ELO',
   'tournament.col.rounds': 'Rounds',
   'tournament.col.wins': 'Wins',
-  'tournament.col.mr': 'MR',
+  'tournament.col.mr': 'DD',                        // Dumb deaths
   'tournament.stageOver': 'STAGE OVER',            // On the game screen of a table
   'tournament.lastRound': 'LAST ROUND',
   'tournament.confirmLeave': 'You are simulating this table: if you leave, it ends for everybody. Leave?',
@@ -244,13 +244,15 @@ export const en = {
   'round.title': 'ROUND {n}',
   'round.getReady': 'GET READY',
   'round.wins': 'Wins',
-  'round.mr': 'MR',
+  'round.mr': 'DD',                                    // Dumb deaths: crashing into your own trail
   'round.player': 'Player',
   'round.ready': 'READY',
   'round.waiting': 'waiting...',
   'round.pressFirst': 'Press ACTION when ready',       // Before the first round
   'round.pressAgain': 'Press ACTION when ready',       // After a round
-  'round.ridiculous': 'RIDICULOUS DEATH',              // Up the side of the replay of one
+  'round.ridiculous': 'DUMB DEATH',                    // Up the side of the replay of one
+  'round.sign1': 'Dumb',                               // The sign over the side panel, in two lines
+  'round.sign2': 'death',
   'round.forcing': 'Forcing new round in {n}s',        // Action kept pressed by the host
   'round.and': '{a} and {b}',
   'round.watching': '👁 {n} watching',
@@ -344,6 +346,7 @@ export const en = {
   'howto.rounds': 'Rounds',
   'howto.rounds1': 'After a round everybody presses <b>action</b> to start the next one.',
   'howto.rounds2': 'In teams, every member still standing scores for the team.',
+  'howto.rounds3': 'Crashing into your own trail is a <b>dumb death</b>: they are counted (DD), and fewer is better in a tie.',
 };
 
 export type MessageKey = keyof typeof en;

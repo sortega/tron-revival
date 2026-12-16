@@ -89,6 +89,7 @@ function cardHtml(): string {
         <ul class="howto-list">
           <li>${t('howto.rounds1')}</li>
           <li>${t('howto.rounds2')}</li>
+          <li>${t('howto.rounds3')}</li>
         </ul>
       </div>
     </div>`;

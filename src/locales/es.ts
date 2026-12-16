@@ -254,6 +254,8 @@ export const es: Messages = {
   'round.pressFirst': 'Pulsa ACCIÓN cuando estés listo',   // Antes de la primera ronda
   'round.pressAgain': '¿Otra? Pulsa ACCIÓN',               // Después de una ronda
   'round.ridiculous': 'MUERTE RIDÍCULA',                   // En el lateral de la repetición
+  'round.sign1': 'Muerte',                                 // El cartel del panel lateral (en español se usa el dibujo original)
+  'round.sign2': 'ridícula',
   'round.forcing': 'Forzando otra ronda en {n} s',         // Acción mantenida por el anfitrión
   'round.and': '{a} y {b}',
   'round.watching': '👁 {n} mirando',
@@ -347,4 +349,5 @@ export const es: Messages = {
   'howto.rounds': 'Rondas',
   'howto.rounds1': 'Después de una ronda todos pulsan <b>acción</b> para empezar la siguiente.',
   'howto.rounds2': 'Por equipos, cada miembro que quede en pie puntúa para su equipo.',
+  'howto.rounds3': 'Estrellarte contra tu propia estela es una <b>muerte ridícula</b>: se cuentan (MR), y cuantas menos mejor en un empate.',
 };

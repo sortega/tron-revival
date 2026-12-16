@@ -1,7 +1,7 @@
 // TronRenderer - Canvas rendering for the Tron game
 
 import { DeathReplays, REPLAY_SIZE, framesAt } from './deathReplays';
-import { t, t as i18n } from '../i18n';
+import { getLocale, t, t as i18n } from '../i18n';
 import { FULLSCREEN_EVENTS, fullscreenElement } from '../util/screen';
 import { decodePng } from './png';
 import type { GameMode, SlotIndex } from '../types/lobby';
@@ -857,8 +857,21 @@ export class TronRenderer {
       // the robot head, which goes on top of it
       const ridiculous = !!player && !!playerState && this.ridiculousDeathSlots.has(slotIndex) &&
         !!this.spriteAtlas?.isLoaded();
-      if (ridiculous) {
+      if (ridiculous && getLocale() === 'es') {
+        // The original's sign, lettering and all
         this.spriteAtlas!.draw(ctx, 'ridiculous_death', panelX + STATUS_WIDTH / 2, y + slotHeight / 2);
+      } else if (ridiculous) {
+        // In other languages the same sign is written: two lines up the slot, in black
+        ctx.save();
+        ctx.translate(panelX + STATUS_WIDTH / 2, y + slotHeight / 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.fillStyle = '#000';
+        ctx.font = 'bold 25px Rockwell, "Roboto Slab", "Courier New", serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(i18n('round.sign1'), -18, -11, slotHeight - 8);
+        ctx.fillText(i18n('round.sign2'), 14, 12, slotHeight - 8);
+        ctx.restore();
       }
 
       // A robot head marks a bot, one face per difficulty; it goes grey with the panel

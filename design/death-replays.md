@@ -12,7 +12,7 @@ rounds), [display-layer.md](./display-layer.md) (what the picture is made of).
   under the "press action" line, **in the order they died**, left to right: the row tells
   the round. Survivors have none. The spectators' lines go under the row.
 - The **border has the player's colour** (the team's in team mode).
-- A **ridiculous death** has `RIDICULOUS DEATH` (`MUERTE RIDÍCULA`) written in red up the
+- A **ridiculous death** ("dumb death" in the English texts) has `DUMB DEATH` (`MUERTE RIDÍCULA`) written in red up the
   left side of its square. Its border is the player's like the others.
 - Each shows about **1.5 s before the death and 0.7 s after**. The camera follows the
   player until they die and then stays where they died, so the crash or the blast is seen

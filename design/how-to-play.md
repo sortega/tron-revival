@@ -46,7 +46,8 @@ In this order, short enough to read in a minute; English, like the rest of the i
    (first frame of its animation, at its size in the game), and that some levels have
    their own dangers (doors, guns, a hand).
 5. **Rounds** — everybody presses action to start the next one; in teams the score is the
-   team's.
+   team's; crashing into your own trail is a dumb death (*muerte ridícula*), counted in
+   the DD (MR) column.
 
 The line of each item is written for somebody who has never seen it, and says the one
 thing worth knowing ("avoid it", "do not fire it at a wall in front of you").

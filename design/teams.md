@@ -24,7 +24,7 @@ team empty.
 - **The team score is the sum of its members' wins**, and it is the score that matters.
   This is the original's rule (`ptos[i]++` for every survivor; *Violetas* =
   `ptos[0]+ptos[2]`, *Marrones* = `ptos[1]+ptos[3]`).
-- Individual wins and ridiculous deaths (MR) are still counted and shown per player.
+- Individual wins and ridiculous deaths (`MR`; `DD`, dumb deaths, in English) are still counted and shown per player.
 
 No extra state is needed: `TronMatchState.scores` holds the individual wins and the team
 score is derived from it wherever it is shown.
