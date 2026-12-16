@@ -38,6 +38,9 @@ const PLAYER_HEAD_SIZE = 1;
 const EFFECT_ICON_Y = 30;
 const BOT_ICON_Y = 80;
 
+/** How far the side panel of a dead player goes towards black and white (1 = all the way) */
+const DEAD_DESATURATION = 0.9;
+
 export class TronRenderer {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
@@ -872,8 +875,9 @@ export class TronRenderer {
         this.spriteAtlas.draw(ctx, face, panelX + STATUS_WIDTH / 2, y + BOT_ICON_Y);
       }
 
-      // The panel of a dead player, or of a slot nobody plays in, is grey
-      const desaturation = player && playerState?.alive ? 0 : 1;
+      // The panel of a slot nobody plays in is grey; that of a dead player nearly so: a
+      // tenth of its colour is left, enough to tell whose it was
+      const desaturation = !player || !playerState ? 1 : playerState.alive ? 0 : DEAD_DESATURATION;
       if (desaturation > 0) {
         ctx.save();
         ctx.globalCompositeOperation = 'saturation';
