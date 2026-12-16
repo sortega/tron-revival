@@ -45,6 +45,7 @@ export class DeathReplays<C> {
   private spare: ReplayFrameCanvas<C>[] = [];
   private lastSample = -Infinity;
   private deaths = 0;
+  private shownAt: number | null = null;   // When the replays were first played
 
   constructor(
     private readonly width: number, private readonly height: number,
@@ -57,6 +58,17 @@ export class DeathReplays<C> {
     this.recordings.clear();
     this.lastSample = -Infinity;
     this.deaths = 0;
+    this.shownAt = null;
+  }
+
+  /**
+   * How long the replays have been playing, for `framesAt`: counted from the first time
+   * it is asked. (The time of day would not do: the loop's length still grows while the
+   * last death is being recorded, and a clock taken modulo a changing length jumps about.)
+   */
+  playhead(now: number): number {
+    this.shownAt ??= now;
+    return now - this.shownAt;
   }
 
   /**
@@ -109,8 +121,9 @@ function lengthOf(replay: Replay<unknown>): number {
 }
 
 /**
- * The frame of each replay to show at `now`: they loop together, each holding its last
- * frame until the longest has ended and a little more.
+ * The frame of each replay to show `now` milliseconds after they started playing
+ * (`DeathReplays.playhead`): they loop together, each holding its last frame until the
+ * longest has ended and a little more.
  */
 export function framesAt<C>(replays: readonly Replay<C>[], now: number): C[] {
   if (replays.length === 0) return [];

@@ -1173,7 +1173,7 @@ export class TronRenderer {
     // How those who died did, in the order they died (design/death-replays.md)
     const GAP = 14;
     const replaysY = instructionY + 20;
-    const images = framesAt(replays, performance.now());
+    const images = framesAt(replays, this.replays.playhead(performance.now()));
     replays.forEach((replay, i) => {
       const x = Math.round(PLAY_WIDTH / 2 - (replays.length * (REPLAY_SIZE + GAP) - GAP) / 2 + i * (REPLAY_SIZE + GAP));
       this.ctx.drawImage(images[i]!, x, replaysY);

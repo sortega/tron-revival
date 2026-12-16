@@ -19,7 +19,10 @@ rounds), [display-layer.md](./display-layer.md) (what the picture is made of).
   to the end. Near an edge of the arena the picture continues on the other side, as the
   arena does.
 - They all play **in a loop, together**, each holding its last frame until the longest
-  has ended and 0.6 s more.
+  has ended and 0.6 s more. The loop starts from the beginning when the scores appear.
+  (At first it followed the clock, and since the last death is still being recorded for
+  0.7 s then, the loop's length kept changing and the pictures jumped about for a moment:
+  fixed 2026-12-16.)
 - The table moves up 70 px when there is a row, to make room.
 
 ## How it is recorded

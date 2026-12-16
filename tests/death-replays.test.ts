@@ -106,4 +106,25 @@ describe('playing the replays', () => {
     expect(ids(1700)).toEqual(ids(0));
     expect(framesAt([], 100)).toEqual([]);
   });
+
+  it('starts from the beginning when first shown, and does not jump while the last death is still recorded', () => {
+    const replays = recorder();
+    for (let now = 100_000; now < 101_000; now += 50) replays.record(null, [player(0, 100, 100), player(1, 300, 300)], true, now);
+    replays.record(null, [player(0, 100, 100, false), player(1, 300, 300)], true, 101_000);
+    // The scores appear at once; the recording goes on for 0.7 s more
+    const shown: number[] = [];
+    for (let now = 101_000; now <= 101_700; now += 50) {
+      replays.record(null, [player(0, 100, 100, false), player(1, 300, 300)], false, now);
+      const [replay] = replays.replays();
+      const image = framesAt([replay!], replays.playhead(now))[0]!;
+      shown.push(replay!.frames.findIndex(f => f.canvas.image === image));
+    }
+    // From the first frame on, one after another
+    expect(shown[0]).toBe(0);
+    expect(shown).toEqual([...shown].sort((a, b) => a - b));
+    expect(shown[shown.length - 1]! - shown[0]!).toBeLessThanOrEqual(14);
+    // A new round starts the clock again
+    replays.reset();
+    expect(replays.playhead(500_000)).toBe(0);
+  });
 });
