@@ -14,8 +14,15 @@ is another site.
 
 - Anywhere but the published site (`sortega.github.io`): development, tests, forks.
 - In a browser driven by a program (`navigator.webdriver`): the test suites are silent.
-- When the browser asks not to be tracked (Do Not Track or Global Privacy Control).
-- With `?stats=0` in the address.
+- With `?stats=0` in the address: the way to opt out.
+
+The browser's Do Not Track and Global Privacy Control settings are **not** looked at
+(they were for a few hours; dropped by the owner on 2026-12-16). They are about following
+a person from site to site, which these counts do not do: no cookie, no identifier.
+Do Not Track is being retired by the browsers, GoatCounter's own script ignores it, and
+heeding it hid a particular kind of visitor (every Brave user) from the numbers. What a
+request cannot avoid carrying is the visitor's IP address and browser string, which
+GoatCounter uses to tell sessions apart and says it does not store.
 
 `?stats=debug` sends nothing either and keeps the events in `window.__stats`, on any host:
 it is how they are tested and looked at.

@@ -109,8 +109,8 @@ tron-revival/
 The site at sortega.github.io counts visits and a few anonymous events (a game started and
 of what kind, how long it lasted, phone or computer, connection failures) with
 [GoatCounter](https://www.goatcounter.com): no cookies, and never a room code, a name or
-anything typed. Nothing is counted in development, in forks, when the browser asks not to
-be tracked, or with `?stats=0`. Details: [design/usage-stats.md](design/usage-stats.md).
+anything typed. Nothing is counted in development, in forks, or with `?stats=0` in the
+address. Details: [design/usage-stats.md](design/usage-stats.md).
 
 ## 📜 License
 

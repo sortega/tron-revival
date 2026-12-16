@@ -10,21 +10,19 @@ const player = (slotIndex: number, extra: Partial<GamePlayer> = {}): GamePlayer 
 describe('when counts are sent', () => {
   const live = { hostname: 'sortega.github.io', search: '' };
 
-  it('only from the published site, by a person, who has not asked otherwise', () => {
+  it('only from the published site, by a person, unless the address says no', () => {
     expect(statsMode(live)).toBe('send');
     expect(statsMode({ ...live, search: '?room=red-fork-wind' })).toBe('send');
     expect(statsMode({ ...live, hostname: 'localhost' })).toBe('off');
     expect(statsMode({ ...live, hostname: '127.0.0.1' })).toBe('off');
     expect(statsMode({ ...live, hostname: 'somebody.github.io' })).toBe('off');
     expect(statsMode({ ...live, webdriver: true })).toBe('off');
-    expect(statsMode({ ...live, doNotTrack: '1' })).toBe('off');
-    expect(statsMode({ ...live, globalPrivacyControl: true })).toBe('off');
     expect(statsMode({ ...live, search: '?stats=0' })).toBe('off');
   });
 
   it('debug keeps them for a test to read, on any host', () => {
     expect(statsMode({ hostname: 'localhost', search: '?stats=debug', webdriver: true })).toBe('debug');
-    expect(statsMode({ ...live, search: '?stats=debug', doNotTrack: '1' })).toBe('debug');
+    expect(statsMode({ ...live, search: '?stats=debug' })).toBe('debug');
   });
 });
 

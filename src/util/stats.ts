@@ -16,8 +16,6 @@ export interface StatsEnvironment {
   hostname: string;
   search: string;
   webdriver?: boolean;
-  doNotTrack?: string | null;
-  globalPrivacyControl?: boolean;
 }
 
 /** Whether counts are sent, kept for a test to read, or dropped */
@@ -25,7 +23,6 @@ export function statsMode(env: StatsEnvironment): StatsMode {
   const asked = new URLSearchParams(env.search).get('stats');
   if (asked === 'debug') return 'debug';
   if (asked === '0' || env.hostname !== PUBLISHED_HOST || env.webdriver) return 'off';
-  if (env.doNotTrack === '1' || env.globalPrivacyControl) return 'off';
   return 'send';
 }
 
@@ -85,11 +82,7 @@ const sent = new Set<string>();
 
 function mode(): StatsMode {
   if (typeof window === 'undefined') return 'off';
-  const nav = navigator as Navigator & { globalPrivacyControl?: boolean };
-  return statsMode({
-    hostname: location.hostname, search: location.search, webdriver: nav.webdriver,
-    doNotTrack: nav.doNotTrack, globalPrivacyControl: nav.globalPrivacyControl,
-  });
+  return statsMode({ hostname: location.hostname, search: location.search, webdriver: navigator.webdriver });
 }
 
 function deliver(path: string, event: boolean, extra: { referrer?: string; screenWidth?: number } = {}): void {
