@@ -38,8 +38,10 @@ const PLAYER_HEAD_SIZE = 1;
 const EFFECT_ICON_Y = 30;
 const BOT_ICON_Y = 80;
 
-/** How far the side panel of a dead player goes towards black and white (1 = all the way) */
-const DEAD_DESATURATION = 0.7;
+/** How far the side panel of a dead player goes towards the grey panel (1 = all the way, as an empty slot) */
+const DEAD_GREY = 0.7;
+/** How light the grey panel is, against the strongest colour of each pixel of the coloured one */
+const GREY_PANEL_LEVEL = 0.55;
 
 export class TronRenderer {
   private readonly canvas: HTMLCanvasElement;
@@ -837,6 +839,27 @@ export class TronRenderer {
     return key;
   }
 
+  // The side panel in grey: every pixel a share of its strongest colour, so that the
+  // four slots are the same dark grey with the texture of each. Made once per panel.
+  private readonly greyPanels = new Map<string, HTMLCanvasElement>();
+  private greyPanel(sprite: string): HTMLCanvasElement | null {
+    const known = this.greyPanels.get(sprite);
+    if (known || !this.spriteAtlas?.isLoaded()) return known ?? null;
+    const canvas = document.createElement('canvas');
+    canvas.width = STATUS_WIDTH;
+    canvas.height = CANVAS_HEIGHT;
+    const ctx = canvas.getContext('2d')!;
+    this.spriteAtlas.draw(ctx, sprite, STATUS_WIDTH / 2, CANVAS_HEIGHT / 2);
+    const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    for (let i = 0; i < image.data.length; i += 4) {
+      const level = Math.round(Math.max(image.data[i]!, image.data[i + 1]!, image.data[i + 2]!) * GREY_PANEL_LEVEL);
+      image.data[i] = image.data[i + 1] = image.data[i + 2] = level;
+    }
+    ctx.putImageData(image, 0, 0);
+    this.greyPanels.set(sprite, canvas);
+    return canvas;
+  }
+
   private drawStatusPanel(ctx: CanvasRenderingContext2D, playerStates: TronPlayerState[], gameMode: GameMode): void {
     const panelX = 0;
     const slotHeight = CANVAS_HEIGHT / 4;
@@ -852,11 +875,24 @@ export class TronRenderer {
       );
     }
 
+    const greyPanel = this.greyPanel(gameMode === 'team' ? 'sidebar_team' : 'sidebar');
+
     for (let i = 0; i < 4; i++) {
       const y = i * slotHeight;
       const slotIndex = i as SlotIndex;
       const player = this.players.find(p => p.slotIndex === slotIndex);
       const playerState = playerStates.find(p => p.slotIndex === slotIndex);
+
+      // The panel of a slot nobody plays in is the grey one: the same texture, the same
+      // grey whatever the colour was. That of a dead player goes most of the way there:
+      // some of its colour is left, enough to tell whose it was
+      const grey = !player || !playerState ? 1 : playerState.alive ? 0 : DEAD_GREY;
+      if (grey > 0 && greyPanel) {
+        ctx.save();
+        ctx.globalAlpha = grey;
+        ctx.drawImage(greyPanel, 0, y, STATUS_WIDTH, slotHeight, panelX, y, STATUS_WIDTH, slotHeight);
+        ctx.restore();
+      }
 
       // A ridiculous death covers the slot (50x150) and replaces what it showed, except
       // the robot head, which goes on top of it
@@ -872,18 +908,10 @@ export class TronRenderer {
       if (bot && playerState && this.spriteAtlas?.isLoaded()) {
         // ...and per mood while it drives (design/local-and-ai.md, "Moods")
         const face = playerState.mood ? `bot_${bot}_${playerState.mood}` : `bot_${bot}`;
-        this.spriteAtlas.draw(ctx, face, panelX + STATUS_WIDTH / 2, y + BOT_ICON_Y);
-      }
-
-      // The panel of a slot nobody plays in is grey; that of a dead player mostly so: some
-      // of its colour is left, enough to tell whose it was
-      const desaturation = !player || !playerState ? 1 : playerState.alive ? 0 : DEAD_DESATURATION;
-      if (desaturation > 0) {
+        // (where the browser cannot filter, the head keeps its colours)
         ctx.save();
-        ctx.globalCompositeOperation = 'saturation';
-        ctx.globalAlpha = desaturation;
-        ctx.fillStyle = '#808080';
-        ctx.fillRect(panelX, y, STATUS_WIDTH, slotHeight);
+        if (grey > 0) ctx.filter = `grayscale(${grey})`;
+        this.spriteAtlas.draw(ctx, face, panelX + STATUS_WIDTH / 2, y + BOT_ICON_Y);
         ctx.restore();
       }
 
