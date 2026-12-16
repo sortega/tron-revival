@@ -55,7 +55,7 @@ its password in the lobby: see [design/networking.md](./design/networking.md)
 The lobby warns when no TURN server is configured.
 
 Debug switches (URL parameters): `?lag=120&jitter=40` adds artificial latency,
-`?relay=1` forces all traffic through TURN. Press `F` in game for the debug overlay.
+`?relay=1` forces all traffic through TURN. Press `Shift+F` in game for the debug overlay (`F` alone is full screen).
 
 ## 🌐 Deployment
 

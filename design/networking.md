@@ -423,7 +423,7 @@ may arrive between two rendered frames) and only uses the latest state for drawi
 ### Latency measurement
 
 `pongs[slot] = t + (time the input waited on the host)`, so `RTT = guestNow - pong` is
-independent of clock offsets and of host frame timing. The debug overlay (key `F`) shows the
+independent of clock offsets and of host frame timing. The debug overlay (`Shift+F`) shows the
 median one-way lag, bitrate, and the number of predicted ticks.
 
 ### Wire format
@@ -516,7 +516,7 @@ frame on the host where it was 18 (40 with four Uzis), 4 µs to decode.
 
 Opening the game with `?lag=120` (and optionally `&jitter=40`) delays every game message
 that client sends and receives by that many milliseconds, so prediction can be felt and
-tested with two tabs on one machine. The debug overlay (`F`) shows lag and predicted ticks.
+tested with two tabs on one machine. The debug overlay (`Shift+F`) shows lag and predicted ticks.
 
 ### Validation
 
