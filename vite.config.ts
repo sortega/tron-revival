@@ -24,5 +24,8 @@ export default defineConfig({
   test: {
     include: ['tests/**/*.test.ts'],
     environment: 'node',
+    // Simulations of whole rounds: a second or two here, several on a busy CI machine
+    // running the files in parallel. (The long bot tests say their own.)
+    testTimeout: 30_000,
   },
 });
