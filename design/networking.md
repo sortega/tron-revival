@@ -199,6 +199,9 @@ which also block most online games.
 
 ## Rooms
 
+(A room can also be a tournament, with more than four players at tables that play at the
+same time: [tournaments.md](./tournaments.md).)
+
 - Room codes are three short words (`red-bear-moon`); the shareable link is
   `…/?room=red-bear-moon`. The lobby shows the code, copy buttons and a **QR code** of the
   link for phones (a tap on it makes it bigger).

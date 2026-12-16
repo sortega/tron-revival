@@ -162,6 +162,7 @@ export class RoomConnection {
   private tableHostTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private tableHostsGone = new Set<string>();
   private joinedStage = 0;
+  private leftStage = 0;        // The stage whose table this machine has left
   private myProfile: Profile;
   private chat: ChatMessage[] = [];
   private chatSeq = 0;
@@ -234,7 +235,7 @@ export class RoomConnection {
     const table = tournament.tables[index];
     if (!table) return null;
     const reported = table.hostId === this.selfId ? this.myProfile.report : this.profiles?.get(table.hostId)?.report;
-    const done = table.done === true ||
+    const done = table.done === true || this.leftStage === tournament.stage ||
       (acceptedRounds(tournament, index, table.hostId, reported) !== null && reported?.done === true);
     return {
       stage: tournament.stage, index, table, host: table.hostId === this.selfId, done,
@@ -313,6 +314,7 @@ export class RoomConnection {
 
   /** The game of a table is over on this machine: nothing of it is left in the room's plumbing. */
   endTableGame(): void {
+    this.leftStage = this.getTournament()?.stage ?? 0;
     this.activeRoster = null;
     this.nextPlayersListener = null;
     this.snapshotProvider = null;
@@ -787,7 +789,7 @@ export class RoomConnection {
     } else if (!this.refusedTimer) {
       this.refusedTimer = setTimeout(() => {
         this.refusedTimer = null;
-        this.close(t('room.full', { max: room ? userLimit(room) - 4 : MAX_WATCHERS }));
+        this.close(t('room.full', { max: room?.tournament ? userLimit(room) : MAX_WATCHERS }));
       }, REFUSED_AFTER_MS);
     }
   }

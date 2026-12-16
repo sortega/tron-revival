@@ -20,6 +20,10 @@ import { bindHowToPlay, howToPlayButton } from './HowToPlay';
 import { disableRelay, enableRelay, relayState } from '../network/relay';
 import type { RelayState } from '../network/relay';
 import { qrSvg } from '../util/qr';
+import { tournamentActionHtml, tournamentOptionsHtml, tournamentPanelHtml } from './tournamentViews';
+import { PlacementTracker } from '../tournament/placements';
+import type { TableReport } from '../tournament/tournamentLogic';
+import type { TableSeat } from '../network/RoomConnection';
 import { uniqueNamesGenerator, adjectives, animals } from 'unique-names-generator';
 
 const botLevel = (level: 'easy' | 'normal' | 'hard'): string =>
@@ -36,6 +40,9 @@ function generateNickname(): string {
     length: 2,
   });
 }
+
+// A table that has stopped stays on screen this long (design/tournaments.md)
+const TABLE_OVER_MS = 6000;
 
 export class NetworkLobby implements Screen {
   private container: HTMLElement;
@@ -63,7 +70,7 @@ export class NetworkLobby implements Screen {
     } else {
       const create = options.mode === 'host';
       const code = options.mode === 'host' ? generateRoomCode() : options.roomId;
-      this.room = new RoomConnection(code, { create, nickname: this.myNickname });
+      this.room = new RoomConnection(code, { create, nickname: this.myNickname, touch: isTouchDevice() });
       this.ownsNewRoom = true;
     }
   }
@@ -100,6 +107,7 @@ export class NetworkLobby implements Screen {
       onLobbyUpdate: (state) => {
         this.lobbyState = state;
         this.updateUI();
+        this.checkTable();
       },
       onPhase: (phase, { resume }) => {
         if (phase === 'game') this.enterGame(resume);
@@ -112,6 +120,12 @@ export class NetworkLobby implements Screen {
       onClosed: (reason) => this.screenManager.showMainMenu(reason),
     });
 
+    // Debug / end-to-end test hook
+    const room = this.room;
+    (window as unknown as { __teratronTournament?: unknown }).__teratronTournament = () => ({
+      tournament: room.getTournament(), self: room.getSelfId(), seat: room.getTableSeat(),
+    });
+
     this.lobbyState = this.room.getLobbyState();
     this.updateUI();
     this.diagnosticsTimer = window.setInterval(() => void this.refreshDiagnostics(), DIAGNOSTICS_INTERVAL_MS);
@@ -121,6 +135,8 @@ export class NetworkLobby implements Screen {
     } else if (this.room.getPhase() === 'game') {
       // The game restarted while we were on our way back here
       this.enterGame(true);
+    } else {
+      this.checkTable();
     }
   }
 
@@ -317,11 +333,13 @@ export class NetworkLobby implements Screen {
     const gameMode = state?.gameMode ?? 'ffa';
     const levelMode = state?.levelMode ?? 'cycle';
     const canStart = state !== null && canStartGame(state);
+    const tournament = state ? this.room.getTournament() : null;
 
     options.innerHTML = `
       <h3 class="ui-heading lobby-heading">${t(isHost ? 'lobby.settings' : 'lobby.info')}</h3>
+      ${state && (isHost || tournament) ? tournamentOptionsHtml(tournament, editable) : ''}
 
-      <div class="ui-field">
+      <div class="ui-field" ${tournament ? 'hidden' : ''}>
         <label class="ui-label">${t('setup.gameMode')}</label>
         <div class="ui-row">
           <button id="ffaBtn" class="ui-toggle" aria-pressed="${gameMode === 'ffa'}" ${editable ? '' : 'disabled'}>${t('setup.ffa')}</button>
@@ -339,6 +357,8 @@ export class NetworkLobby implements Screen {
     action.classList.toggle('ui-sticky', state !== null && isHost);
     if (!state) {
       action.innerHTML = `<div class="ui-banner">${t('lobby.connectingRoom')}</div>`;
+    } else if (tournament) {
+      action.innerHTML = tournamentActionHtml(tournament, isHost, this.room.getParticipants().length);
     } else if (isHost) {
       action.innerHTML = `
         <button id="startGameBtn" class="ui-start" ${canStart ? '' : 'disabled'}>
@@ -353,6 +373,18 @@ export class NetworkLobby implements Screen {
     document.getElementById('teamBtn')?.addEventListener('click', () => this.room.setGameMode('team'));
     bindLevelPicker(() => this.lobbyState?.levelMode ?? 'cycle', (mode) => this.room.setLevelMode(mode));
     document.getElementById('startGameBtn')?.addEventListener('click', () => this.room.startGame());
+    // Tournament (design/tournaments.md)
+    document.getElementById('tournamentOnBtn')?.addEventListener('click', () => {
+      this.room.setTournament(true);
+      // `?stageSeconds=<n>`: stages of seconds, for tests
+      const seconds = Number(new URLSearchParams(window.location.search).get('stageSeconds'));
+      if (seconds > 0) this.room.setStageMs(seconds * 1000);
+    });
+    document.getElementById('tournamentOffBtn')?.addEventListener('click', () => this.room.setTournament(false));
+    document.getElementById('stageLength')?.addEventListener('change', (e) => this.room.setStageMs(Number((e.target as HTMLSelectElement).value)));
+    document.getElementById('stageStartBtn')?.addEventListener('click', () => this.room.startStage());
+    document.getElementById('stageEndBtn')?.addEventListener('click', () => this.room.endStage());
+    document.getElementById('tournamentEndBtn')?.addEventListener('click', () => this.room.endTournament());
   }
 
   private setNickname(nickname: string): void {
@@ -387,6 +419,17 @@ export class NetworkLobby implements Screen {
         <h3 class="ui-heading">${t('setup.players')}</h3>
         <div class="lobby-empty">${t('lobby.waitingData')}</div>
       `;
+      return;
+    }
+
+    const tournament = this.room.getTournament();
+    if (tournament) {
+      panel.innerHTML = tournamentPanelHtml(this.room, tournament, state.hostPeerId, isTouchDevice());
+      document.getElementById('sitOutBtn')?.addEventListener('click', () => this.room.leaveSlot());
+      document.getElementById('sitInBtn')?.addEventListener('click', () => this.room.stayIn());
+      document.getElementById('addExtraBtn')?.addEventListener('click', () => this.room.addLocalPlayer(0));
+      const remove = document.getElementById('removeExtraBtn');
+      remove?.addEventListener('click', () => this.room.removeLocalPlayer(Number(remove.dataset.guest)));
       return;
     }
 
@@ -664,6 +707,115 @@ export class NetworkLobby implements Screen {
       onBackToLobby: room.isHost() ? () => room.setPhase('lobby') : undefined,
       onLeave: () => room.leave(),
       room: roomInfo,
+    });
+  }
+
+  // === A table of a tournament (design/tournaments.md) ===
+
+  // This user has a table in the stage being played: go and play it
+  private checkTable(): void {
+    const seat = this.room.getTableSeat();
+    if (seat && !seat.done && !this.handedOver) this.enterTable(seat);
+  }
+
+  private enterTable(seat: TableSeat): void {
+    const room = this.room;
+    const config = room.getTableConfig();
+    if (!config || this.handedOver) return;
+    this.handedOver = true;
+    const screenManager = this.screenManager;
+    const base = room.createTransport();
+    const transport = DEBUG_LAG ? new LaggedTransport(base, DEBUG_LAG) : base;
+    const endsAt = performance.now() + seat.stageMs;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    let leaving = false;     // The table has stopped: the room's screen is a few seconds away
+    let gone = false;
+
+    // Table host: stop when the time is up, and tell the room every round
+    let finish = (): void => {};
+    let stop = (): void => {};
+    let stopped = false;
+
+    let session: GameSession;
+    if (seat.host) {
+      const tracker = new PlacementTracker();
+      const report: TableReport = { stage: seat.stage, table: seat.index, rounds: [] };
+      const publish = (): void => room.publishReport({ ...report, rounds: [...report.rounds] });
+      let between = false;   // Between rounds: stopping now loses nothing
+      finish = () => {
+        if (report.done) return;
+        report.done = true;
+        publish();
+      };
+      const host = createHostSession(config, transport, {
+        onRosterApplied: (players) => room.setActiveRoster([...players]),
+        observer: (frame) => {
+          between = frame.round.phase === 'waiting_ready';
+          const round = tracker.feed(frame);
+          if (round) {
+            report.rounds.push(round);
+            if (stopped) report.done = true;
+            publish();
+          } else if (stopped && between) finish();
+        },
+      });
+      stop = () => {
+        if (stopped) return;
+        stopped = true;
+        host.holdNextRound();
+        if (between) finish();
+      };
+      room.setActiveRoster(config.players);
+      room.setNextPlayersListener((players) => host.setNextPlayers(players));
+      room.setSnapshotProvider(() => host.makeSnapshot());
+      publish();
+      timers.push(setTimeout(stop, seat.stageMs));
+      session = host;
+    } else {
+      const mine = config.players.filter(p => p.control.type === 'local').map(p => p.slotIndex);
+      const guest = new GuestSession(transport, mine, config.players, { awaitSnapshot: seat.resume, selfId: room.getSelfId() ?? undefined });
+      if (seat.resume) void room.requestSnapshot().then(data => (data ? guest.loadSnapshot(data) : guest.skipSnapshot()));
+      session = guest;
+    }
+
+    const backToRoom = (): void => {
+      if (gone) return;
+      gone = true;
+      for (const timer of timers) clearTimeout(timer);
+      room.endTableGame();
+      room.setCallbacks({});
+      screenManager.showNetworkLobby({ room });
+    };
+
+    room.setCallbacks({
+      onLobbyUpdate: () => {
+        const now = room.getTableSeat();
+        const same = now !== null && now.stage === seat.stage && now.index === seat.index;
+        // Alone at the table: nothing to play
+        if (same && seat.host && room.tablePresent(now.table) < 2) stop();
+        if (leaving || (same && !now.done)) return;
+        leaving = true;
+        // Time to see how the last round ended
+        timers.push(setTimeout(backToRoom, same ? TABLE_OVER_MS : 0));
+      },
+      onClosed: (reason) => {
+        for (const timer of timers) clearTimeout(timer);
+        screenManager.showMainMenu(reason);
+      },
+    });
+
+    screenManager.showGame(config, session, {
+      onLeave: () => {
+        finish();
+        for (const timer of timers) clearTimeout(timer);
+        room.leave();
+      },
+      stage: { endsAt, over: () => leaving },
+      ...(seat.host && { confirmLeave: t('tournament.confirmLeave') }),
+      onEnded: () => {
+        finish();
+        backToRoom();
+      },
     });
   }
 

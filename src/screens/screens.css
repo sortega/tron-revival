@@ -369,3 +369,20 @@ body:has(.menu-background) .menu-stage::before {
   .ui-sticky { position: static; box-shadow: none; }
   .setup-start.ui-sticky { position: sticky; }
 }
+
+/* ---------- Tournament (design/tournaments.md) ---------- */
+
+.ui-field[hidden] { display: none; }
+.ui-btn-small { padding: 0.25rem 0.6rem; font-size: 0.8rem; flex: none; }
+.tour-row { gap: 0.5rem; }
+.tour-gap { margin-top: 1.25rem; }
+.tour-note { color: #888; font-size: 0.8rem; flex: none; }
+.tour-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.tour-table th { color: #888; font-weight: normal; font-size: 0.75rem; text-align: right; padding: 0.2rem 0.4rem; border-bottom: 1px solid #333; }
+.tour-table td { text-align: right; padding: 0.25rem 0.4rem; border-bottom: 1px solid #1a1a1a; }
+.tour-table .tour-name { text-align: left; max-width: 10rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tour-table td:first-child { color: #888; width: 1.5rem; }
+.tour-table .tour-rating { color: #ff0; font-weight: bold; }
+.tour-table .tour-mine td { color: #0ff; }
+.tour-table .tour-mine .tour-rating { color: #ff0; }
+.tour-table .tour-gone td { color: #555; }

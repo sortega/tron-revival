@@ -144,8 +144,18 @@ return. No bots are added.
 - Simulation: `TronGameState.holdNextRound`, reachable through the host session
   (`holdNextRound()`, a `hold` message to the worker); `observer` among the options of
   `createHostSession`, for the tracker.
-- `RoomConnection`: `tournament` actions for the organiser, the game host routing, the
-  report; `NetworkLobby`: the tournament views and entering a table.
+- `roomLogic.ts`: `SharedRoom.tournament`, `Profile.caps` and `report`, `userLimit`,
+  `buildTableConfig` (the game of a table as one of its users sees it).
+- `RoomConnection`: the organiser's actions (`setTournament`, `setStageMs`, `startStage`,
+  `endStage`, `endTournament`), the routing by game host (`gameHostId`), the fold of the
+  reports with the 10 s grace for an absent table host, `getTableSeat` (a user's table,
+  whether it is done, whether to ask for a snapshot), `publishReport`, `endTableGame`.
+  The protocol version is `teratron/v5`.
+- `NetworkLobby`: `checkTable` / `enterTable` (the table host's tracker, clock and report;
+  the guests' session), and the views of `tournamentViews.ts`. `TronGame` takes `stage`
+  (the clock and "stage over"), `confirmLeave` and `onEnded`.
+- Stages of seconds for tests: `?stageSeconds=<n>` on the organiser's page. Test hook:
+  `window.__teratronTournament()`.
 
 ## Validation
 
@@ -154,8 +164,8 @@ return. No bots are added.
   the tracker with simultaneous deaths, draws, ridiculous deaths; reports refused when
   they come from the wrong user, stage or table, or are malformed; folding twice changes
   nothing; `holdNextRound` with everybody ready.
-- Browser (`tests/e2e/tournament.e2e.mjs`, 5 Chromes, tables of 3 and 2, stages of a few
-  seconds with `?stageSeconds=`): the tables form, play and stop; everybody shows the
+- Browser (`npm run test:e2e:tournament`: `tests/e2e/tournament.e2e.mjs`, 5 Chromes, tables
+  of 3 and 2, stages of 20 s with `?stageSeconds=`): the tables form, play and stop; everybody shows the
   same standings; the second stage is drawn by level; a guest reloads; a table host
   leaves.
 - By hand, with phones, before it is published.

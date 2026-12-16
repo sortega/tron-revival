@@ -11,6 +11,9 @@ a real device
 
 ## Needs a real device or the owner
 
+- [ ] Tournaments (design/tournaments.md): a real one with phones before relying on it — 6 or more
+  people, a phone as a table host, somebody on mobile data, a table host that locks its screen.
+  Only tried with 5 headless Chromes on one computer.
 - [ ] **Publish a TURN relay** (`design/networking.md`, "Setting it up"; the lock, the
       lobby toggle and the Deploy workflow are done, tried with made-up credentials only):
       `npm run relay:lock -- --cloudflare <key id>` with the key's token, publish, switch Pages to
@@ -161,3 +164,13 @@ devices.
 
 - [ ] `design/research/ideas.md` and `gap-analysis.md`: proposals ranked by value for
       effort; nothing in them is approved. Pick what to specify next.
+
+## Tournaments (design/tournaments.md), not in the first version
+
+- [ ] Bots at the tables (to fill a table of 2, or for odd numbers)
+- [ ] Watching another table while yours has finished
+- [ ] A table host that reloads gets its table back (today the table ends)
+- [ ] More than 12 users, after measuring the mesh on phones
+- [ ] A podium for the end; teams; renaming the extra player of a machine
+- [ ] Tables of different sizes rate differently per round (the winner of a table of 2 gains more
+      than the winner of a table of 3): look at it after real tournaments

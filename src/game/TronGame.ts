@@ -193,10 +193,13 @@ export class TronGame implements Screen {
     this.session.onFrame = (frame) => this.applyFrameEvents(frame);
     this.session.onSnapshot = (arena, smoothLines) => this.renderer?.paintArena(arena, smoothLines);
     this.session.onEnded = (reason) => {
-      this.screenManager.showMainMenu(reason);
+      if (this.options.onEnded) this.options.onEnded(reason);
+      else this.screenManager.showMainMenu(reason);
     };
+    this.startStageClock();
 
     document.getElementById('backBtn')?.addEventListener('click', () => {
+      if (this.options.confirmLeave && !window.confirm(this.options.confirmLeave)) return;
       this.options.onLeave?.();
       this.screenManager.showMainMenu();
     });
@@ -899,6 +902,31 @@ export class TronGame implements Screen {
     }
   }
 
+  // A table of a tournament: the time left of the stage over the picture, and the news
+  // that it is over (design/tournaments.md)
+  private stageClock: HTMLElement | null = null;
+  private stageTimer: number | null = null;
+  private startStageClock(): void {
+    const stage = this.options.stage;
+    if (!stage) return;
+    const clock = document.createElement('div');
+    clock.id = 'stageClock';
+    clock.style.cssText = 'position: fixed; top: 6px; left: 50%; transform: translateX(-50%); z-index: 30; pointer-events: none;' +
+      'font-family: monospace; font-weight: bold; padding: 2px 10px; border-radius: 4px; background: rgba(0, 0, 0, 0.6); color: #ff0;';
+    this.container.appendChild(clock);
+    this.stageClock = clock;
+    const show = (): void => {
+      const left = Math.max(0, Math.ceil((stage.endsAt - performance.now()) / 1000));
+      const over = stage.over();
+      const text = over ? t('tournament.stageOver') : left > 0 ? `⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : t('tournament.lastRound');
+      if (clock.textContent !== text) clock.textContent = text;
+      clock.style.fontSize = over ? '1.3rem' : '0.9rem';
+      clock.dataset.over = String(over);
+    };
+    show();
+    this.stageTimer = window.setInterval(show, 250);
+  }
+
   // A bomb that has just gone off shakes the living players of this machine within its
   // reach (design/haptics.md)
   private feelBlasts(round: TronRoundState): void {
@@ -1160,6 +1188,8 @@ export class TronGame implements Screen {
     window.removeEventListener('resize', this.resizeRoomUi);
     this.container.removeEventListener('click', this.handleRoomClick);
     if (this.options.room) this.options.room.onChange = null;
+    if (this.stageTimer !== null) window.clearInterval(this.stageTimer);
+    this.stageClock?.remove();
     this.session.onRoster = null;
     this.session.onFrame = null;
     this.session.onSnapshot = null;

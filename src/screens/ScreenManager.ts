@@ -41,6 +41,12 @@ export interface GameScreenOptions {
   onBackToLobby?: () => void;
   /** Called when the player leaves the game for the main menu. */
   onLeave?: () => void;
+  /** A table of a tournament (design/tournaments.md): its clock, and whether it has stopped. */
+  stage?: { endsAt: number; over: () => boolean };
+  /** Asked before leaving with the menu button (the table host: the table ends for everybody). */
+  confirmLeave?: string;
+  /** The session ended by itself; by default the main menu shows the reason. */
+  onEnded?: (reason: string) => void;
 }
 
 export class ScreenManager {
