@@ -249,8 +249,11 @@ function commitStage(tournament: Tournament): Tournament {
 
 export interface StandingRow extends Standing { pid: string; rating: number; place: number }
 
-/** What is shown as somebody's rating: everybody starts at 0 */
-export const shownRating = (rating: Rating): number => Math.round(ordinal(rating) * 10);
+/** Where everybody starts in the standings */
+export const INITIAL_ELO = 1000;
+
+/** What is shown as somebody's rating, as "ELO": everybody starts at 1000 */
+export const shownRating = (rating: Rating): number => INITIAL_ELO + Math.round(ordinal(rating) * 10);
 
 /** The table of the tournament as of now, the rounds of the stage in progress included */
 export function standingsOf(tournament: Tournament): StandingRow[] {

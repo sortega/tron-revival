@@ -39,7 +39,7 @@ export const es: Messages = {
   'tournament.standingsAfter': 'Clasificación tras la jornada {n}',
   'tournament.final': 'Clasificación final',
   'tournament.col.name': 'Jugador',
-  'tournament.col.rating': 'Nivel',
+  'tournament.col.rating': 'ELO',
   'tournament.col.rounds': 'Rondas',
   'tournament.col.wins': 'Victorias',
   'tournament.col.mr': 'MR',

@@ -36,7 +36,7 @@ export const en = {
   'tournament.standingsAfter': 'Standings after stage {n}',
   'tournament.final': 'Final standings',
   'tournament.col.name': 'Player',
-  'tournament.col.rating': 'Rating',
+  'tournament.col.rating': 'ELO',
   'tournament.col.rounds': 'Rounds',
   'tournament.col.wins': 'Wins',
   'tournament.col.mr': 'MR',

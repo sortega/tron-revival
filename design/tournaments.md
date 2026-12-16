@@ -67,11 +67,14 @@ itself belongs to Microsoft), written here in `src/tournament/rating.ts`: `mu` 2
 - **A round is a match**: survivors first (tied if several), then the dead from the last
   to the first; those who die on the same tick tie. A round with fewer than two rated
   players is not counted.
-- The standings are sorted by **`mu − 3·sigma`** (shown ×10 and rounded, so everybody
-  starts at 0 and climbs), then show rounds played, wins and ridiculous deaths.
+- The standings are sorted by **`mu − 3·sigma`**, shown as **ELO**: `1000 + 10 × (mu −
+  3·sigma)`, rounded. Everybody starts at 1000 and moves from there, as in chess, and
+  nobody sees a negative number (at first it was shown from 0, and losing the first
+  rounds gave a negative level; changed 2026-12-16). It is not the Elo formula: the name
+  is the one people know. Then come rounds played, wins and ridiculous deaths.
 - Who plays more rounds sees their sigma fall sooner, and tables play different numbers
   of rounds in the same minutes: this is why the rounds played are shown. Accepted.
-- Somebody who leaves keeps their line (greyed); somebody who arrives starts at 0 from
+- Somebody who leaves keeps their line (greyed); somebody who arrives starts at 1000 from
   the next stage.
 
 ## How it works on the network

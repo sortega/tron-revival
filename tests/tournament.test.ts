@@ -185,7 +185,7 @@ describe('a tournament', () => {
     expect(t.stage).toBe(1);
     expect(t.tables.map(x => x.seats.length)).toEqual([3, 2]);
     expect(Object.keys(t.players).sort().join('')).toBe('abcde');
-    expect(standingsOf(t).every(row => row.rating === 0 && row.place === 1)).toBe(true);
+    expect(standingsOf(t).every(row => row.rating === 1000 && row.place === 1)).toBe(true);
     expect(tableOfUser(t, t.tables[1]!.seats[0]!)).toBe(1);
     expect(tableOfUser(t, 'z')).toBe(-1);
   });
@@ -221,7 +221,10 @@ describe('a tournament', () => {
     expect(Object.values(live.players).every(p => p.rounds === 0)).toBe(true);           // Not committed yet
     const rows = standingsOf(live);
     expect(rows[0]!.wins).toBe(1);
-    expect(rows[0]!.rating).toBeGreaterThan(0);
+    expect(rows[0]!.rating).toBeGreaterThan(1000);
+    // Who lost is below where they started, and far from a negative number
+    expect(rows[rows.length - 1]!.rating).toBeLessThan(1000);
+    expect(rows[rows.length - 1]!.rating).toBeGreaterThan(900);
     expect(rows.every(row => row.rounds === 1)).toBe(true);
     // The winners of each table are at the top
     expect(rows.slice(0, 2).map(r => r.pid).sort()).toEqual(t.tables.map(x => x.seats[0]!).sort());
