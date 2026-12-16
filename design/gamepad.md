@@ -105,8 +105,8 @@ leaves its player with the keys and moves no other pad.
   lone human, `PAD 1+3` for several) under the keys, when that pad is connected. It is
   shown on touch layouts too, where the keys are not.
 - **Controls hint** below the game: the same, as `· pad N`.
-- **Rumble**: the pad shakes when its player dies or a bomb goes off nearby
-  ([haptics.md](./haptics.md)).
+- **Rumble**: the pad shakes when its player dies or a bomb goes off nearby, and more
+  lightly for pick-ups, shots and the countdown ([haptics.md](./haptics.md)).
 
 ## Implementation
 
@@ -116,7 +116,7 @@ leaves its player with the keys and moves no other pad.
   API has no events for buttons) and merges: keys win for steering when they turn, action
   is the OR of all sources. A missing or forbidden API (insecure context, permissions
   policy) counts as no pads.
-- `TronGame`: rumble on the deaths of the frame, labels on `gamepadconnected` /
+- `TronGame`: rumble on the deaths and the `feels` of the frame, labels on `gamepadconnected` /
   `gamepaddisconnected`, any pad's action for a watcher's speed-up.
 - Nothing changes in the simulation, the wire format, prediction or bots: a pad produces
   the same `TronInput`.

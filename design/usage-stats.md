@@ -45,7 +45,7 @@ buckets.
 |-------|-------|------|
 | Visit | the page view `/`; `lang/en`, `lang/es` | The page loads |
 | Games | `game/local/<mode>/<h>h-<b>b` and `game/network/<mode>/<h>h-<b>b` (mode `ffa` or `team`, humans and bots: `game/local/ffa/2h-1b`); `game/tournament/<h>h-<b>b` for a table; `join/network` | A game starts. A network game is counted by the machine that simulates it; the others send `join/network` |
-| Tournament | `tournament/stage/<people>` with `2-4`, `5-8` or `9-12` | The organiser starts a stage |
+| Tournament | `tournament/stage/<players>` (people and bots) with `2-4`, `5-8` or `9-12` | The organiser starts a stage |
 | Length | `rounds/<kind>/<n>` with `1`, `2-4`, `5-9`, `10+`; `minutes/<kind>/<n>` with `0`, `1-5`, `5-15`, `15+` (kind `local`, `network`, `tournament`) | The game screen is left |
 | Devices | `device/phone` or `device/desktop`; `input/keyboard`, `input/gamepad`, `input/touch-buttons`, `input/touch-heading`, `input/touch-classic` | A game starts, for the players of this machine |
 | Network | `net/room-created`, `net/joined`; `net/path/direct`, `net/path/relay` (the first connection of a room); `net/relay/failed`; `net/closed/<why>` with `host-closed`, `unreachable`, `no-network`, `no-identity`, `full`, `host-left`; `net/table-host-lost` | As they happen |
@@ -56,7 +56,7 @@ buckets.
   and the pure `gameEvent`, `roundsBucket`, `minutesBucket`, `countUrl`.
 - Called from `main.ts` (visit), `ScreenManager.showGame` (games, devices; with what the
   screen was told in `GameScreenOptions.stats`), `TronGame.cleanup` (length),
-  `RoomConnection` (room created, joined, closed) and `NetworkLobby` (path, relay, stage).
+  `RoomConnection` (room created, joined, closed, table host lost) and `NetworkLobby` (path, relay, stage).
 
 ## Validation
 

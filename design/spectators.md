@@ -84,7 +84,7 @@ construction.
 
 ### Scores
 
-- Free-for-all: whoever takes a seat **starts at 0 wins and 0 MR**, also when replacing a
+- Free-for-all: whoever takes a seat **starts at 0 wins and 0 MR** (`DD` in English), also when replacing a
   bot. Everyone else keeps their score.
 - Team mode: the seat's wins belong to the team score ([teams.md](./teams.md)), so the
   newcomer **inherits the wins of the seat** (the team does not lose points because a bot
@@ -134,7 +134,8 @@ interface SharedRoom {         // written by the host only
   can evaluate it to show "Ana joins next round" / "waiting for a seat".
 - `bye` action: a guest that leaves deliberately tells the host (`left`), so its seat is
   not kept for a return that will not happen.
-- `APP_ID` becomes `teratron/v3`: older builds cannot read the new frames.
+- `APP_ID` changed (to `teratron/v3` then; see networking.md for the current one): older
+  builds cannot read the new frames.
 
 ### Roster in the game stream
 

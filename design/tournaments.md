@@ -99,7 +99,7 @@ interface Tournament {
   players: Record<string, Standing>;   // By participant id; committed when a stage ends
   tables: TournamentTable[];           // Of the stage in progress, or of the last one
 }
-interface Standing { name: string; mu: number; sigma: number; rounds: number; wins: number; mr: number; hostFails?: number }
+interface Standing { name: string; mu: number; sigma: number; rounds: number; wins: number; mr: number; hostFails?: number; bot?: 'easy' | 'normal' | 'hard' }
 interface TournamentTable {
   hostId: string;
   seats: string[];       // Participant ids in seat order (seat = colour)
@@ -131,7 +131,7 @@ interface TournamentTable {
 The seats of a table are fixed by the draw. Before each round the table host drops the
 seats of users who are not in the room at that moment (`planTableRound`), so that
 somebody who vanished does not hold up the ready-up; they get their seat back if they
-return. No bots are added.
+return. No fill-in bots are added; the table's own bots always play.
 
 ### When things go wrong
 
@@ -141,7 +141,7 @@ return. No bots are added.
 | A player leaves | The table goes on without them; fewer than 2 left ends the table. They are not in the next draw |
 | A player reloads | They come back to their table through the snapshot, as in any game |
 | Somebody arrives during a stage | They wait, and are in the next draw |
-| The organiser presses END STAGE | Tables not done are closed as they are |
+| The organiser presses END STAGE NOW | Tables not done are closed as they are |
 | The organiser leaves | The room closes, as always. Everybody is back at the menu |
 
 ## Screens
@@ -154,7 +154,7 @@ return. No bots are added.
   this machine is the table host ("the table ends for everybody").
 - **Not at a table** (sitting out, arrived late, table over): the room's screen with the
   tables in progress (who, rounds played) and the live standings.
-- **Between stages**: the standings — position, name, rating, rounds, wins, MR — and for
+- **Between stages**: the standings — position, name, ELO, rounds, wins, DD (MR in Spanish) — and for
   the organiser NEXT STAGE and END TOURNAMENT. Ended: the same table, titled as final,
   and the organiser can start a new one.
 
@@ -163,14 +163,17 @@ return. No bots are added.
 - `src/tournament/rating.ts` — the model. `seating.ts` — table sizes, the two draws, the
   table host. `placements.ts` — `PlacementTracker`: from a game's frames to round
   strings. `tournamentLogic.ts` — the state above, its transitions (`startStage`,
-  `foldReports`, `closeStage`), validation, `standingsOf`, `planTableRound`.
+  `foldReports`, `closeStage`, `endTournament`), the bots (`addBot`, `removeBot`,
+  `setBotLevel`), `canStartStage`, `namesLocked`, validation, `standingsOf`,
+  `planTableRound`.
 - Simulation: `TronGameState.holdNextRound`, reachable through the host session
   (`holdNextRound()`, a `hold` message to the worker); `observer` among the options of
   `createHostSession`, for the tracker.
 - `roomLogic.ts`: `SharedRoom.tournament`, `Profile.caps` and `report`, `userLimit`,
   `buildTableConfig` (the game of a table as one of its users sees it).
 - `RoomConnection`: the organiser's actions (`setTournament`, `setStageMs`, `startStage`,
-  `endStage`, `endTournament`), the routing by game host (`gameHostId`), the fold of the
+  `endStage`, `endTournament`, `addTournamentBot`, `removeTournamentBot`,
+  `setTournamentBotLevel`), `canStartStage`, the routing by game host (`gameHostId`), the fold of the
   reports with the 10 s grace for an absent table host, `getTableSeat` (a user's table,
   whether it is done, whether to ask for a snapshot), `publishReport`, `endTableGame`.
   The protocol version is `teratron/v5`.

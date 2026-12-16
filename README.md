@@ -36,7 +36,7 @@ npm run build        # Type-check and build for production
 npm run preview      # Preview production build
 
 npm test             # Unit, bot and netcode tests (headless, ~1 min)
-npm run test:e2e     # Two headless Chromes playing a network game (needs Chrome + internet)
+npm run test:e2e     # Every browser suite: menus, local and network games, tournaments (needs Chrome + internet)
 npm run sim          # Bot statistics per level (for tuning the AI)
 
 npm run sprites      # Rebuild sprite sheet (after changing sprites-source/)
@@ -88,7 +88,7 @@ branch, for a repository whose Pages source is still "Deploy from a branch".
 tron-revival/
 ├── src/
 ├── public/
-│   └── assets/     # Graphics, sounds, fonts
+│   └── assets/     # Levels, sounds, sprites
 ├── design/         # Design documentation
 └── old-tron/       # Original game reference
 ```

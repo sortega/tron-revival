@@ -31,7 +31,7 @@ time, motor imprecision and aim error of bots), [bots-territory.md](./bots-terri
 │ sim + bots   │     │ (prediction)  │
 └──────┬───────┘     └───────┬───────┘
        │ optional            │
-       ▼ GameConnection      ▼ GameConnection
+       ▼ HostTransport       ▼ GuestTransport
 ┌──────────────────────────────────────┐
 │ TronGameState, TronPlayer, PixelGrid │   pure simulation: no DOM, no audio,
 │ ItemLauncher, bots                   │   seedable RNG
@@ -474,7 +474,8 @@ work as at normal speed, there are ten times as many:
 
 ### Bots in network games
 
-- Lobby slots gain a `kind: 'human' | 'ai'` field. The host can add an AI to any open slot
+- A lobby slot can hold a bot: `ai: <difficulty>` instead of a `userId` (`SlotEntry` in
+  `roomLogic.ts`). The host can add an AI to any open slot
   and remove it again; AI slots use the pseudo peer id `ai:<slot>` and a generated name.
 - Bots run inside the host's `HostSession`; guests need no changes (a bot is just another
   remote player).

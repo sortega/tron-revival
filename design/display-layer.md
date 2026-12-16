@@ -34,7 +34,7 @@ Two bitmaps:
 
 **The collision bitmap and the rules are untouched.** No simulation file changes behaviour;
 the wire format does not change. The display bitmap is rebuilt on every client from the
-events it already gets (`newTrailSegments`, `borderSegments`, `clearedLines`,
+events it already gets (`newTrailSegments`, `borderSegments`, `clearedLines` — no longer emitted —,
 `clearedAreas`, `eraserUsed`, `roundStarted`) and, for a guest joining mid-game, from the
 arena snapshot.
 

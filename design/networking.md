@@ -207,7 +207,7 @@ same time: [tournaments.md](./tournaments.md).)
   link for phones (a tap on it makes it bigger).
 - The room code stays in the URL while the player is in the room, so **a reload rejoins the
   same room** with the same identity. It is removed when the player leaves deliberately.
-- `appId` includes a protocol version (`teratron/v3`) so incompatible builds never meet.
+- `appId` includes a protocol version (`teratron/v5`, `APP_ID` in `RoomConnection.ts`) so incompatible builds never meet.
 - Rooms are open to anyone with the code. Extra players are spectators
   ([spectators.md](./spectators.md)).
 
@@ -434,7 +434,7 @@ has costs no field names and what there is most of costs bytes rather than numbe
 - **A positional array**, not a map: tick, phase (an index), countdown, round winner,
   door tick, players, trails, projectiles, explosions, satellites, pongs, acks. What a
   frame has only now and then follows as a map by name (`match`, `items`, `portals`,
-  sounds, cleared areas and lines, deaths, roster, `earlier`, ...), absent when empty.
+  sounds, cleared areas, deaths, feels, roster, `earlier`, ...), absent when empty.
 - **Players** as tuples, positions rounded to 1/1000 px, headings exact (guests replay
   movement from them), no colour or nickname (static, from the roster); weapon and
   effects as tuples too.
@@ -446,16 +446,17 @@ has costs no field names and what there is most of costs bytes rather than numbe
   and lifespan stay on the host; a guest's `Projectile` has made-up values for them.
 - **Explosions** as bytes: pixel, animation frame, scale in tenths (5 bytes).
   **Satellites** as `[x, y, owner]` in pixels.
-- Tracer paths as line segments (`clearedLines`) rather than one entry per pixel, and only
-  the paths (and `clearedAreas`, as flat `[x, y, w, h]`) that actually erased something: a
-  tracer flying through empty space is not reported.
+- What tracers and blasts erase as `clearedAreas` (flat `[x, y, w, h]` strips) rather than
+  one entry per pixel, and only what actually erased something: a tracer flying through
+  empty space is not reported. (`clearedLines`, the earlier form for tracer paths, is still
+  decoded but nothing emits it since tracers stop at the first thing on their path.)
 - `match`, `items` and `portals` only when they changed (plus once a second); the guest keeps
   the last value. A portal's animation frame changes every third tick: that is no reason
   to send the portals again, only their frames (`portalFrames`).
 - Loop-sound start/stop events only on transitions.
 
 Builds with different formats never meet: the format is part of the Trystero app id
-(`teratron/v4`).
+(`APP_ID`, see "Rooms").
 
 #### Measured
 
@@ -564,7 +565,7 @@ arrives, paints the grid, then applies only frames with `tick > snapshot.tick`.
 
 - Lobby shows, per connected player, the round-trip time and whether the path is **direct**
   or **relayed** (TURN), from `RTCPeerConnection.getStats()`.
-- In game, `F` toggles an overlay with lag, predicted ticks and bitrate.
+- In game, `Shift+F` toggles an overlay with lag, predicted ticks and bitrate.
 - `?lag=120&jitter=40`: artificial latency. `?relay=1`: force TURN.
 - Headless tests: `tests/netcode.test.ts` (simulated links), `tests/room.test.ts` (lobby
   reconciliation logic), and `npm run test:e2e` (two real headless browsers through the

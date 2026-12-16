@@ -23,7 +23,8 @@ It is not shown by itself, not even the first time.
 
 ## What it says
 
-In this order, short enough to read in a minute; English, like the rest of the interface.
+In this order, short enough to read in a minute; in the player's language, like the rest of the
+interface ([i18n.md](./i18n.md)).
 
 1. **The game** — three lines: you never stop and you leave a trail; touching any trail
    or wall kills, your own trail included; the last one standing wins the round. The
@@ -62,7 +63,8 @@ thing worth knowing ("avoid it", "do not fire it at a wall in front of you").
 
 ## Implementation
 
-- `src/game/howToPlay.ts` — no DOM: the line of each item by sprite name, and
+- `src/game/howToPlay.ts` — no DOM: the name and the line of each item by sprite name
+  (the texts themselves are in `src/locales`, `item.<sprite>` and `item.<sprite>.line`), and
   `itemEntries()` joining them with `AUTOMATIC_ITEMS` / `WEAPON_ITEMS` (name, duration or
   ammunition).
 - `src/screens/HowToPlay.ts` — `showHowToPlay()` builds the dialog on `document.body` and

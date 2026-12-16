@@ -23,6 +23,9 @@ High-level architecture of the web revival of Teratron. Detailed designs:
   phone held either way
 - [display-layer.md](./display-layer.md) — the display bitmap, kept apart from the collision
   bitmap: trail shade, head markers, levels with a background
+- [sound.md](./sound.md) — the sounds and how they are played
+- [bots-human.md](./bots-human.md), [bots-territory.md](./bots-territory.md) — the bots'
+  human imperfections and their reading of the arena (detail of local-and-ai.md)
 - [refactoring-proposal-effects-weapons.md](./refactoring-proposal-effects-weapons.md) — pending
   proposal to split weapons/effects out of the simulation class
 
@@ -125,8 +128,8 @@ once a second, for the timers). Measurements and the renderer alternatives that 
 The sidebar has one panel per slot, showing the player's active effect and weapon with the
 time or ammunition left. The numbers are white with a black edge so that they read on
 every panel colour. A player who dies **loses the weapon and effects** (in the
-simulation, not just on screen) and the panel turns grey, like the panel of a slot nobody
-plays in. In team mode the panels use the team colours ([teams.md](./teams.md)).
+simulation, not just on screen) and the panel goes most of the way to the grey panel of a slot
+nobody plays in ([teams.md](./teams.md), "Display"). In team mode the panels use the team colours ([teams.md](./teams.md)).
 
 A **bot** has a small robot head between its effect and its weapon (and on top of the
 "Muerte ridícula" sign, which replaces the rest of the panel), one face per
@@ -213,7 +216,7 @@ See [networking.md](./networking.md).
 | Netcode | Host+guest over a simulated link (latency, jitter, drift) | `tests/netcode.test.ts` |
 | Lobby | Seat reconciliation, authority, game config, queue and next-round seating | `tests/room.test.ts` |
 | Spectators | Reduced stream, seats changing hands at a round start | `tests/spectators.test.ts`, `tests/e2e/spectators.e2e.mjs` |
-| End to end | Two headless Chromes through real signaling (and TURN) | `npm run test:e2e` |
+| End to end | Headless Chromes, up to five at once, through real signaling (and TURN): eleven suites, each also runnable alone (`npm run test:e2e:<name>`). The two long bot suites, `test:e2e:bots` and `test:e2e:speedup`, are not part of the chain | `npm run test:e2e` |
 
 ## Deployment
 

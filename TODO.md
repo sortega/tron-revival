@@ -14,12 +14,12 @@ a real device
 - [ ] Tournaments (design/tournaments.md): a real one with phones before relying on it — 6 or more
   people, a phone as a table host, somebody on mobile data, a table host that locks its screen.
   Only tried with 5 headless Chromes on one computer.
-- [ ] **Publish a TURN relay** (`design/networking.md`, "Setting it up"; the lock, the
-      lobby toggle and the Deploy workflow are done, tried with made-up credentials only):
-      `npm run relay:lock -- --cloudflare <key id>` with the key's token, publish, switch Pages to
-      GitHub Actions; then check with `?relay=1` in two tabs and with a phone on mobile
-      data. Until then players behind carrier-grade NAT cannot connect, and the lobby says
-      so
+- [ ] **Check the published TURN relay** (`design/networking.md`, "Setting it up"; the
+      locked relay is published, `public/relay.lock.json`): unlock it in the lobby and try
+      `?relay=1` in two tabs and a phone on mobile data
+- [ ] **Switch Pages to GitHub Actions** (repository settings): the Deploy workflow is
+      there (`npm run deploy`), but Pages still reads the `gh-pages` branch, so publishing
+      is `npm run deploy:branch` for now
 - [x] **Verify across networks** (phone on mobile data ↔ laptop on Wi-Fi)
 - [ ] **Touch controls on a real phone**: pick a winner among BUTTONS, POINT and STICK,
       tune it, remove the losers (and nipplejs with the old stick)
@@ -136,10 +136,6 @@ Design: `design/display-layer.md`.
       copy buttons; chat is a scroll away from the seats when upright
 - [ ] Split `TronGameState` into systems (weapons, bodyguards, portals)
 - [ ] Extract the game's HTML / CSS out of `TronGame`
-- [x] nipplejs 0.10 → 1.0 (API changed; needs a real touch device) or replace it with a
-      small pointer-event joystick
-- [ ] Deploy from CI (GitHub Pages action, instead of `gh-pages`) with the TURN settings
-      as repository secrets
 - [ ] Run `npm run test:e2e` in CI (needs Chrome and outbound WebSocket / UDP)
 - [ ] Load the networking code on demand (it is about half of the bundle)
 - [ ] Remaining `npm audit` findings are dev-only: `free-tex-packer-core` (sprite build
