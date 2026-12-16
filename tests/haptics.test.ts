@@ -71,6 +71,17 @@ describe('mixing what a pad plays', () => {
     expect(mix.current(400)).toBeNull();
   });
 
+  it('an effect as strong as what plays does not cut it short', () => {
+    const mix = new RumbleMix();
+    mix.add(0, { ms: 400, strong: 1, weak: 0.6 });       // A blast at its centre
+    mix.add(10, { ms: 250, strong: 1, weak: 0.6 });      // ...that kills: the death shake
+    expect(mix.current(10)).toEqual({ ms: 390, strong: 1, weak: 0.6 });
+    // And a longer one of the same strength lengthens it
+    mix.add(300, { ms: 400, strong: 1, weak: 0 });
+    expect(mix.current(300)).toEqual({ ms: 100, strong: 1, weak: 0.6 });
+    expect(mix.current(400)).toEqual({ ms: 300, strong: 1, weak: 0 });
+  });
+
   it('a weaker effect does not replace a stronger one that is still playing', () => {
     const mix = new RumbleMix();
     mix.add(0, { ms: 250, strong: 1, weak: 0.6 });       // Death

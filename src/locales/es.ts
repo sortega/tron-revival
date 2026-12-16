@@ -187,6 +187,8 @@ export const es: Messages = {
   'room.noNetwork': 'No se ha podido conectar con la red de juego.',
   'room.signalingTrouble': 'Hay problemas para llegar a los servidores de señalización; los jugadores pueden tardar más en aparecer.',
   'room.noIdentity': 'No se ha podido crear una identidad de jugador en este navegador.',
+  'room.peerFailedRelay': 'No se ha podido conectar con un jugador, ni siquiera a través del repetidor.',
+  'room.peerFailedDirect': 'No se ha podido conectar directamente con un jugador, y no hay repetidor TURN configurado.',
   'room.full': 'La sala está llena: todos los puestos están ocupados y ya tiene {max} espectadores.',
   'room.hostLeft': 'El anfitrión se ha ido de la sala.',
   'game.hostDisconnected': 'El anfitrión se ha desconectado',

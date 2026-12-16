@@ -74,6 +74,23 @@ describe('recording how players die', () => {
     expect(replays.replays().map(r => r.slot)).toEqual([2, 0]);
   });
 
+  it('starts again after a gap with nothing drawn (the tab was hidden)', () => {
+    const replays = recorder();
+    for (let now = 0; now < 1000; now += 50) replays.record(null, [player(0, 100, 100), player(1, 300, 300)], true, now);
+    // Player 1 died before the gap and its replay is complete; then 40 s without a frame
+    for (let now = 1000; now <= 1800; now += 50) replays.record(null, [player(0, 100, 100), player(1, 300, 300, false)], true, now);
+    const complete = replays.replays()[0]!.frames.length;
+    for (let now = 41_800; now < 42_000; now += 50) replays.record(null, [player(0, 100, 100), player(1, 300, 300, false)], true, now);
+    replays.record(null, [player(0, 100, 100, false), player(1, 300, 300, false)], true, 42_000);
+    const [first, second] = replays.replays();
+    expect(first!.slot).toBe(1);
+    expect(first!.frames).toHaveLength(complete);
+    // Player 0's replay has only what was drawn after coming back
+    expect(second!.slot).toBe(0);
+    expect(second!.frames[0]!.at).toBe(41_800);
+    expect(second!.frames[second!.frames.length - 1]!.at - second!.frames[0]!.at).toBeLessThan(1000);
+  });
+
   it('has nothing of somebody first seen dead, nor after a new round', () => {
     const replays = recorder();
     replays.record(null, [player(0, 100, 100), player(1, 200, 200, false)], true, 0);

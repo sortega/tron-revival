@@ -1075,6 +1075,10 @@ export class TronRenderer {
     this.ctx.fillRect(0, 0, PLAY_WIDTH, CANVAS_HEIGHT);
     // A darker patch behind the scores, fading out so it has no edge (design/display-layer.md)
     this.ctx.save();
+    // (not over the side panel)
+    this.ctx.beginPath();
+    this.ctx.rect(0, 0, PLAY_WIDTH, CANVAS_HEIGHT);
+    this.ctx.clip();
     this.ctx.translate(PLAY_WIDTH / 2, CANVAS_HEIGHT / 2 + 20);
     this.ctx.scale(PLAY_WIDTH * 0.62, CANVAS_HEIGHT * 0.52);
     const patch = this.ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
@@ -1095,7 +1099,8 @@ export class TronRenderer {
     const team = match.gameMode === 'team';
     // With replays under the table, everything moves up to make room
     const replays = this.replays.replays();
-    const mid = CANVAS_HEIGHT / 2 - (replays.length > 0 ? 70 : 0);
+    // (more in team mode, whose table starts lower: the spectators' lines must fit below)
+    const mid = CANVAS_HEIGHT / 2 - (replays.length > 0 ? (team ? 95 : 70) : 0);
     // In team mode the team scores are the headline, and the table moves down
     const shift = team ? 35 : 0;
     this.ctx.fillText(title, PLAY_WIDTH / 2, mid - 100 - shift);

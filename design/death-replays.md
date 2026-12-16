@@ -23,7 +23,8 @@ rounds), [display-layer.md](./display-layer.md) (what the picture is made of).
   (At first it followed the clock, and since the last death is still being recorded for
   0.7 s then, the loop's length kept changing and the pictures jumped about for a moment:
   fixed 2026-12-16.)
-- The table moves up 70 px when there is a row, to make room.
+- The table moves up 70 px when there is a row, to make room (95 px in team mode, whose
+  table starts lower, so that the spectators' lines still fit under the row).
 
 ## How it is recorded
 
@@ -43,7 +44,9 @@ recording, of their own picture (a guest's includes its prediction).
 What "best-effort" means:
 
 - **Nothing is drawn while the tab is hidden**, so nothing is recorded: the replay of a
-  death that happened meanwhile is short or missing.
+  death that happened meanwhile is short or missing. After more than half a second
+  without a frame, what was recorded of the living is dropped and recording starts again
+  (otherwise a replay would hold a frame for as long as the tab was away).
 - **When time is sped up** (only bots are left) the replay is as fast as the game was.
 - Somebody who starts watching in the middle of a round has no replay of those who had
   already died.

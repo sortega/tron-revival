@@ -2,7 +2,9 @@
 
 import { gameEvent, inputEvents, track } from '../util/stats';
 import type { GameKind } from '../util/stats';
-import { isTouchDevice } from '../game/input/InputManager';
+import { isTouchDevice, readPads } from '../game/input/InputManager';
+import { readStored } from '../util/storage';
+import { closeHowToPlay } from './HowToPlay';
 import type { GameConfig } from '../types/game';
 import type { GameSession } from '../game/session/GameSession';
 import type { RoomConnection } from '../network/RoomConnection';
@@ -124,7 +126,11 @@ export class ScreenManager {
       console.error('Game factory not set');
       return;
     }
-    this.countGame(config, options);
+    try {
+      this.countGame(config, options);
+    } catch (err) {
+      console.warn('[stats] not counted:', err);
+    }
     this.transition(this.gameFactory(config, session, options));
   }
 
@@ -132,13 +138,11 @@ export class ScreenManager {
   private countGame(config: GameConfig, options: GameScreenOptions): void {
     const stats = options.stats ?? { kind: 'local' as const, simulating: true };
     track(stats.simulating ? gameEvent(config, stats.kind) : 'join/network');
-    let touchMode = 'buttons';
-    try {
-      touchMode = localStorage.getItem('teratron-touch-mode') ?? touchMode;
-    } catch { /* storage unavailable */ }
+    const touchMode = readStored('teratron-touch-mode') ?? 'buttons';
     for (const name of inputEvents({
       touch: isTouchDevice(), touchMode: ['buttons', 'heading', 'classic'].includes(touchMode) ? touchMode : 'buttons',
-      pads: [...(navigator.getGamepads?.() ?? [])].filter(p => p?.connected).length,
+      // (through `readPads`: asking for the pads is forbidden in some frames, and counting must never stop a game)
+      pads: readPads().length,
       localPlayers: config.players.filter(p => p.control.type === 'local').length,
     })) track(name);
   }
@@ -151,6 +155,8 @@ export class ScreenManager {
     if (this.currentScreen) {
       this.currentScreen.cleanup();
     }
+    // The how-to-play card is over the screen, not in it: it goes with the screen
+    closeHowToPlay();
     this.container.innerHTML = '';
     this.currentScreen = newScreen;
     this.currentScreen.render();

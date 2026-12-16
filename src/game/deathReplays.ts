@@ -8,6 +8,7 @@ const BEFORE_MS = 1500;
 const AFTER_MS = 700;
 const HOLD_MS = 600;                       // On the last frame, before the loop starts again
 const BEFORE_FRAMES = BEFORE_MS / SAMPLE_MS;
+const GAP_MS = 500;                        // Longer than this without a frame: the recording starts again
 
 /** As much of a canvas as the recorder needs (tests pass canvases that only take notes) */
 export interface ReplayCanvas {
@@ -90,6 +91,15 @@ export class DeathReplays<C> {
       }
     }
     if (now - this.lastSample < SAMPLE_MS) return;
+    // Nothing was drawn for a while (the tab was hidden): what was recorded before is
+    // not the run-up to anything that happens now
+    if (Number.isFinite(this.lastSample) && now - this.lastSample > GAP_MS) {
+      for (const recording of this.recordings.values()) {
+        if (recording.diedAt !== undefined && recording.diedAt <= this.lastSample) continue;
+        for (const frame of recording.frames) this.spare.push(frame.canvas);
+        recording.frames = [];
+      }
+    }
     this.lastSample = now;
     for (const recording of this.recordings.values()) {
       if (recording.diedAt === undefined) {

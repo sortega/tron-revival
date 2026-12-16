@@ -1,6 +1,7 @@
 // TronGame - Game screen: layout, input, rendering, sound.
 // All game logic lives behind the GameSession it is given.
 
+import { readStored, store } from '../util/storage';
 import { minutesBucket, roundsBucket, track } from '../util/stats';
 import { t } from '../i18n';
 import type { GameScreenOptions, Screen, ScreenManager } from '../screens/ScreenManager';
@@ -42,7 +43,7 @@ export class TronGame implements Screen {
   private stepTimes: number[] = [];
   private currentFps: number = TICK_RATE;
   private lastFpsUpdate: number = 0;
-  private showFps: boolean = localStorage.getItem('showFps') === 'true';
+  private showFps: boolean = readStored('showFps') === 'true';
   private fpsKeyHandler: ((e: KeyboardEvent) => void) | null = null;
   private stopAwake: (() => void) | null = null;
   private showFullscreen = (): void => {
@@ -266,7 +267,7 @@ export class TronGame implements Screen {
         if (e.shiftKey) {
           this.showFps = !this.showFps;
           this.dirty = true;
-          localStorage.setItem('showFps', this.showFps ? 'true' : 'false');
+          store('showFps', this.showFps ? 'true' : 'false');
         } else if (!isTouchDevice() && fullscreenSupported()) {
           const picture = document.getElementById('gameCanvas');
           if (picture) toggleFullscreen(picture);
@@ -287,7 +288,7 @@ export class TronGame implements Screen {
         if (now - this.lastTapTime < 300) {
           this.showFps = !this.showFps;
           this.dirty = true;
-          localStorage.setItem('showFps', this.showFps ? 'true' : 'false');
+          store('showFps', this.showFps ? 'true' : 'false');
           e.preventDefault();
         }
         this.lastTapTime = now;
@@ -913,9 +914,12 @@ export class TronGame implements Screen {
     if (!stage) return;
     const clock = document.createElement('div');
     clock.id = 'stageClock';
-    clock.style.cssText = 'position: fixed; top: 6px; left: 50%; transform: translateX(-50%); z-index: 30; pointer-events: none;' +
+    clock.style.cssText = 'position: absolute; top: 6px; left: 50%; transform: translateX(-50%); z-index: 30; pointer-events: none; white-space: nowrap;' +
       'font-family: monospace; font-weight: bold; padding: 2px 10px; border-radius: 4px; background: rgba(0, 0, 0, 0.6); color: #ff0;';
-    this.container.appendChild(clock);
+    // Inside the picture's own element, so that it is there in full screen too
+    const picture = document.getElementById('gameCanvas') ?? this.container;
+    if (getComputedStyle(picture).position === 'static') picture.style.position = 'relative';
+    picture.appendChild(clock);
     this.stageClock = clock;
     const show = (): void => {
       const left = Math.max(0, Math.ceil((stage.endsAt - performance.now()) / 1000));

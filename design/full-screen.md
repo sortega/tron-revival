@@ -21,6 +21,8 @@ screen, or on iOS explains "Add to Home Screen".)
 - What the header and the line under the picture offer is out of reach meanwhile: sound,
   back to the lobby or the menu, the join code and its QR, a spectator's "play next
   round". Everything needed to play is in the picture (ready is the action key).
+- A tournament table's clock ([tournaments.md](./tournaments.md)) is part of the picture's
+  element, so it is seen in full screen too.
 - Leaving the game screen leaves full screen, since the picture is gone.
 - **The F key** does what the button does, in and out (2026-12-13), as in video players.
   No control scheme uses F (they take the arrows, Space, W A D, I J L and the numeric

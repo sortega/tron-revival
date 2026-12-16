@@ -95,6 +95,13 @@ function cardHtml(): string {
     </div>`;
 }
 
+let closeOpenCard: (() => void) | null = null;
+
+/** Close the card if it is open (the screen under it is going away). */
+export function closeHowToPlay(): void {
+  closeOpenCard?.();
+}
+
 /** Open the card over the current screen. Does nothing if it is open already. */
 export function showHowToPlay(): void {
   if (document.querySelector('.howto-overlay')) return;
@@ -108,7 +115,9 @@ export function showHowToPlay(): void {
     document.removeEventListener('keydown', onKey, true);
     overlay.remove();
     opener?.focus?.();
+    if (closeOpenCard === close) closeOpenCard = null;
   };
+  closeOpenCard = close;
   const onKey = (e: KeyboardEvent): void => {
     if (e.key !== 'Escape') return;
     e.stopPropagation();

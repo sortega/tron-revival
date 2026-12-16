@@ -184,6 +184,8 @@ export const en = {
   'room.noNetwork': 'Could not connect to the multiplayer network.',
   'room.signalingTrouble': 'Trouble reaching the signaling relays; players may take longer to appear.',
   'room.noIdentity': 'Could not create a player identity in this browser.',
+  'room.peerFailedRelay': 'Could not establish a connection with a player, even through the relay server.',
+  'room.peerFailedDirect': 'Could not establish a direct connection with a player, and no TURN relay is configured.',
   'room.full': 'The room is full: all seats are taken and it already has {max} spectators.',
   'room.hostLeft': 'The host left the room.',
   'game.hostDisconnected': 'Host disconnected',

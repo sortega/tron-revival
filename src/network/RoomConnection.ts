@@ -625,8 +625,7 @@ export class RoomConnection {
       this.callbacks.onNotice?.(t('room.signalingTrouble'));
     } else if (err.code === 'peer-connect-failed') {
       this.callbacks.onNotice?.(err.turnConfigured
-        ? 'Could not establish a connection with a player, even through the relay server.'
-        : 'Could not establish a direct connection with a player, and no TURN relay is configured.');
+        ? t('room.peerFailedRelay') : t('room.peerFailedDirect'));
     } else if (err.code === 'identity-failed') {
       this.close(t('room.noIdentity'), 'no-identity');
     }

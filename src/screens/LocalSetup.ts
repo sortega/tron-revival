@@ -1,6 +1,7 @@
 // Local game setup screen: choose who plays in each slot, mode and level.
 // See design/local-and-ai.md.
 
+import { store } from '../util/storage';
 import { t } from '../i18n';
 import type { Screen, ScreenManager } from './ScreenManager';
 import { getSlotColor } from '../types/lobby';
@@ -151,7 +152,7 @@ export class LocalSetup implements Screen {
         const names = SLOTS.map(i => setup.names?.[i] ?? '');
         names[slot] = field.value;
         setup.names = names;
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(setup));
+        store(STORAGE_KEY, JSON.stringify(setup));
       });
       field?.addEventListener('keydown', (e) => { if (e.key === 'Enter') field.blur(); });
     }
@@ -234,7 +235,7 @@ export class LocalSetup implements Screen {
   }
 
   private update(): void {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(this.setup));
+    store(STORAGE_KEY, JSON.stringify(this.setup));
     this.render();
   }
 

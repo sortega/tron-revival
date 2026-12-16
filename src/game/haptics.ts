@@ -48,8 +48,9 @@ export class RumbleMix {
   add(now: number, effect: RumbleEffect): void {
     for (const [motor, level] of [[this.strong, effect.strong], [this.weak, effect.weak]] as const) {
       if (level > 0 && (now >= motor.until || level >= motor.level)) {
+        // (as strong as what plays: whichever lasts longer)
+        motor.until = level === motor.level && now < motor.until ? Math.max(motor.until, now + effect.ms) : now + effect.ms;
         motor.level = level;
-        motor.until = now + effect.ms;
       }
     }
   }
