@@ -23,10 +23,13 @@ const baseUrl = `http://127.0.0.1:${server.httpServer.address().port}${server.co
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const errors = [];
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+const counted = [];   // Requests to the usage counter
 
 // Play a local round with a human who only readies up, until the table is shown
 async function playRound(page, setup) {
   page.on('pageerror', e => errors.push(e.message));
+  // Nothing of the tests is counted (design/usage-stats.md)
+  await page.route('**goatcounter.com/**', (route) => { counted.push(route.request().url()); return route.abort(); });
   await page.addInitScript((stored) => {
     localStorage.setItem('teratron-local-setup', JSON.stringify(stored));
     // A real gamepad plugged into this computer would play the human
@@ -61,6 +64,27 @@ try {
   await page.waitForFunction(() => window.__teratron.view().round.phase !== 'waiting_ready', null, { timeout: 30000 });
   await sleep(300);
   check('a new round has none', (await page.evaluate(() => window.__teratron.replays())).length === 0);
+
+  // Usage counts (design/usage-stats.md): none without being asked, and with
+  // `?stats=debug` they are kept in the page instead of sent
+  check('an ordinary run keeps no usage counts', await page.evaluate(() => window.__stats === undefined));
+  const counting = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  await counting.route('**goatcounter.com/**', (route) => { counted.push(route.request().url()); return route.abort(); });
+  await counting.addInitScript(() => {
+    localStorage.setItem('teratron-local-setup', JSON.stringify({ slots: ['human', 'ai-easy', 'ai-easy', 'off'], gameMode: 'ffa', levelMode: 'blank' }));
+    window.navigator.getGamepads = () => [];
+  });
+  await counting.goto(`${baseUrl}&stats=debug`);
+  await counting.click('#localGameBtn');
+  await counting.click('#startBtn');
+  await counting.waitForFunction(() => window.__teratron?.view());
+  await sleep(500);
+  await counting.click('#backBtn');
+  await counting.waitForSelector('#localGameBtn');
+  const stats = await counting.evaluate(() => window.__stats ?? []);
+  const expected = ['/', 'lang/en', 'game/local/ffa/1h-2b', 'device/desktop', 'input/keyboard', 'rounds/local/1', 'minutes/local/0'];
+  check('with ?stats=debug a local game leaves its counts in the page', JSON.stringify(stats) === JSON.stringify(expected), JSON.stringify(stats));
+  check('and no request went to the counter', counted.length === 0, counted.join(' '));
 
   if (shots) {
     const teams = await browser.newPage({ viewport: { width: 1280, height: 800 } });

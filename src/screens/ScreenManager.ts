@@ -1,5 +1,8 @@
 // Screen manager for navigation between screens
 
+import { gameEvent, inputEvents, track } from '../util/stats';
+import type { GameKind } from '../util/stats';
+import { isTouchDevice } from '../game/input/InputManager';
 import type { GameConfig } from '../types/game';
 import type { GameSession } from '../game/session/GameSession';
 import type { RoomConnection } from '../network/RoomConnection';
@@ -47,6 +50,8 @@ export interface GameScreenOptions {
   confirmLeave?: string;
   /** The session ended by itself; by default the main menu shows the reason. */
   onEnded?: (reason: string) => void;
+  /** For the usage counts (design/usage-stats.md): what game this is, and whether this machine simulates it. Local by default. */
+  stats?: { kind: GameKind; simulating: boolean };
 }
 
 export class ScreenManager {
@@ -119,7 +124,23 @@ export class ScreenManager {
       console.error('Game factory not set');
       return;
     }
+    this.countGame(config, options);
     this.transition(this.gameFactory(config, session, options));
+  }
+
+  // Usage counts of a game that starts (design/usage-stats.md)
+  private countGame(config: GameConfig, options: GameScreenOptions): void {
+    const stats = options.stats ?? { kind: 'local' as const, simulating: true };
+    track(stats.simulating ? gameEvent(config, stats.kind) : 'join/network');
+    let touchMode = 'buttons';
+    try {
+      touchMode = localStorage.getItem('teratron-touch-mode') ?? touchMode;
+    } catch { /* storage unavailable */ }
+    for (const name of inputEvents({
+      touch: isTouchDevice(), touchMode: ['buttons', 'heading', 'classic'].includes(touchMode) ? touchMode : 'buttons',
+      pads: [...(navigator.getGamepads?.() ?? [])].filter(p => p?.connected).length,
+      localPlayers: config.players.filter(p => p.control.type === 'local').length,
+    })) track(name);
   }
 
   getContainer(): HTMLElement {

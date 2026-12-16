@@ -1,6 +1,7 @@
 // TronGame - Game screen: layout, input, rendering, sound.
 // All game logic lives behind the GameSession it is given.
 
+import { minutesBucket, roundsBucket, track } from '../util/stats';
 import { t } from '../i18n';
 import type { GameScreenOptions, Screen, ScreenManager } from '../screens/ScreenManager';
 import type { GameConfig, TronGameStateData, TronInput, TronRoundState, SoundEvent, RoundPhase } from '../types/game';
@@ -904,6 +905,7 @@ export class TronGame implements Screen {
 
   // A table of a tournament: the time left of the stage over the picture, and the news
   // that it is over (design/tournaments.md)
+  private readonly shownAt = performance.now();
   private stageClock: HTMLElement | null = null;
   private stageTimer: number | null = null;
   private startStageClock(): void {
@@ -1152,6 +1154,10 @@ export class TronGame implements Screen {
   }
 
   cleanup(): void {
+    // How long it was played (design/usage-stats.md)
+    const kind = this.options.stats?.kind ?? 'local';
+    track(`rounds/${kind}/${roundsBucket(this.session.getViewState()?.match.currentRound ?? 1)}`);
+    track(`minutes/${kind}/${minutesBucket(performance.now() - this.shownAt)}`);
     getSoundManager().stopAllLoops();
     this.stopAwake?.();
     this.stopAwake = null;

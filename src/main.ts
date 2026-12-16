@@ -4,6 +4,8 @@ import { NetworkLobby } from './screens/NetworkLobby';
 import { LocalSetup } from './screens/LocalSetup';
 import { TronGame } from './game/TronGame';
 import './screens/screens.css';
+import { getLocale } from './i18n';
+import { trackVisit } from './util/stats';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 
@@ -20,3 +22,6 @@ screenManager.setScreenFactories({
 
 // Start the app
 screenManager.init();
+
+// One visit, to nobody in particular (design/usage-stats.md)
+trackVisit(getLocale());

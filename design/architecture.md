@@ -14,6 +14,9 @@ High-level architecture of the web revival of Teratron. Detailed designs:
 - [gamepad.md](./gamepad.md) — game controllers
 - [haptics.md](./haptics.md) — pads and phones that shake
 - [full-screen.md](./full-screen.md) — full screen on a desktop, and a screen that stays on
+- [tournaments.md](./tournaments.md) — more than four people: tables, stages and a ranking
+- [death-replays.md](./death-replays.md) — how each player died, between rounds
+- [usage-stats.md](./usage-stats.md) — what the published game counts, and what it never sends
 - [i18n.md](./i18n.md) — English and Spanish, and where the texts are
 - [how-to-play.md](./how-to-play.md) — the card that explains the game to newcomers
 - [screen-layout.md](./screen-layout.md) — menu, local set-up and lobby on a desktop and on a

@@ -20,6 +20,7 @@ import { bindHowToPlay, howToPlayButton } from './HowToPlay';
 import { disableRelay, enableRelay, relayState } from '../network/relay';
 import type { RelayState } from '../network/relay';
 import { qrSvg } from '../util/qr';
+import { peopleBucket, track } from '../util/stats';
 import { tournamentActionHtml, tournamentOptionsHtml, tournamentPanelHtml } from './tournamentViews';
 import { PlacementTracker } from '../tournament/placements';
 import { namesLocked } from '../tournament/tournamentLogic';
@@ -394,7 +395,10 @@ export class NetworkLobby implements Screen {
       if (seconds > 0) this.room.setStageMs(seconds * 1000);
     });
     document.getElementById('stageLength')?.addEventListener('change', (e) => this.room.setStageMs(Number((e.target as HTMLSelectElement).value)));
-    document.getElementById('stageStartBtn')?.addEventListener('click', () => this.room.startStage());
+    document.getElementById('stageStartBtn')?.addEventListener('click', () => {
+      track(`tournament/stage/${peopleBucket(this.room.getParticipants().length + (this.room.getTournament()?.bots?.length ?? 0))}`);
+      this.room.startStage();
+    });
     document.getElementById('stageEndBtn')?.addEventListener('click', () => this.room.endStage());
     document.getElementById('tournamentEndBtn')?.addEventListener('click', () => this.room.endTournament());
   }
@@ -535,6 +539,10 @@ export class NetworkLobby implements Screen {
   private async refreshDiagnostics(): Promise<void> {
     const list = await this.room.getDiagnostics();
     this.diagnostics = new Map(list.map(d => [d.userId, d]));
+    // How this room is reached, once (design/usage-stats.md)
+    const path = list.find(d => d.path !== 'unknown')?.path;
+    if (path) track(`net/path/${path}`);
+    if (this.room.relayDidFail()) track('net/relay/failed');
     // In place: a button that is rebuilt while a finger is on it loses the tap
     for (const badge of document.querySelectorAll<HTMLElement>('#playersPanel .link-badge')) {
       const info = this.diagnostics.get(badge.dataset.peer ?? '');
@@ -736,6 +744,7 @@ export class NetworkLobby implements Screen {
       onBackToLobby: room.isHost() ? () => room.setPhase('lobby') : undefined,
       onLeave: () => room.leave(),
       room: roomInfo,
+      stats: { kind: 'network', simulating: room.isHost() },
     });
   }
 
@@ -840,6 +849,7 @@ export class NetworkLobby implements Screen {
         room.leave();
       },
       stage: { endsAt, over: () => leaving },
+      stats: { kind: 'tournament', simulating: seat.host },
       ...(seat.host && { confirmLeave: t('tournament.confirmLeave') }),
       onEnded: () => {
         finish();

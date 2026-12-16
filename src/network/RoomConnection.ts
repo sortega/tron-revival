@@ -22,6 +22,7 @@ import {
 } from '../tournament/tournamentLogic';
 import type { BotLevel, TableReport, Tournament, TournamentTable } from '../tournament/tournamentLogic';
 import { createRng, randomSeed } from '../game/rng';
+import { track } from '../util/stats';
 import type { Audience, Profile, SharedRoom, SlotEntry } from './roomLogic';
 export type { Audience } from './roomLogic';
 
@@ -377,6 +378,7 @@ export class RoomConnection {
         this.tableHostTimers.set(hostId, setTimeout(() => {
           this.tableHostTimers.delete(hostId);
           this.tableHostsGone.add(hostId);
+          track('net/table-host-lost');
           this.handlePresenceChange();
         }, TABLE_HOST_GONE_MS));
       }
@@ -471,7 +473,7 @@ export class RoomConnection {
       // The host says goodbye when it closes the room, so guests need not wait
       this.byeAction.onMessage((_reason, { userId }) => {
         if (userId === this.current?.hostId && userId !== this.selfId) {
-          this.close(t('room.hostClosed'));
+          this.close(t('room.hostClosed'), 'host-closed');
         } else if (this.isHost() && userId !== this.selfId) {
           // A guest left for good: its seat need not be kept for a return
           this.departed.add(userId);
@@ -539,18 +541,19 @@ export class RoomConnection {
             // We were the host and nobody is left to give the room back: recreate it
             this.becomeHost();
           } else {
-            this.close(t('room.unreachable'));
+            this.close(t('room.unreachable'), 'unreachable');
           }
         }, resumeAsHost ? HOST_RESUME_WAIT_MS : GUEST_JOIN_TIMEOUT_MS);
       }
     } catch (err) {
       console.error('[room] Failed to join:', err);
-      this.close(t('room.noNetwork'));
+      this.close(t('room.noNetwork'), 'no-network');
     }
   }
 
   private becomeHost(): void {
     if (!this.shared || !this.selfId) return;
+    track('net/room-created');
     this.write(createSharedRoom(this.selfId));
   }
 
@@ -590,8 +593,10 @@ export class RoomConnection {
     this.setStatus('closed');
   }
 
-  private close(reason: string): void {
+  // `why`: a short name of the reason, for the usage counts (design/usage-stats.md)
+  private close(reason: string, why: string): void {
     if (this.closed) return;
+    track(`net/closed/${why}`);
     const { onClosed } = this.callbacks;
     this.leave();
     onClosed?.(reason);
@@ -623,7 +628,7 @@ export class RoomConnection {
         ? 'Could not establish a connection with a player, even through the relay server.'
         : 'Could not establish a direct connection with a player, and no TURN relay is configured.');
     } else if (err.code === 'identity-failed') {
-      this.close(t('room.noIdentity'));
+      this.close(t('room.noIdentity'), 'no-identity');
     }
   }
 
@@ -647,6 +652,7 @@ export class RoomConnection {
       this.remember();
       this.setStatus('ready');
       if (!this.isHost()) {
+        track('net/joined');
         this.setHostPresent(this.room !== null && value.hostId in this.room.getUsers());
       }
     }
@@ -809,7 +815,7 @@ export class RoomConnection {
     } else if (!this.refusedTimer) {
       this.refusedTimer = setTimeout(() => {
         this.refusedTimer = null;
-        this.close(t('room.full', { max: room?.tournament ? userLimit(room) : MAX_WATCHERS }));
+        this.close(t('room.full', { max: room?.tournament ? userLimit(room) : MAX_WATCHERS }), 'full');
       }, REFUSED_AFTER_MS);
     }
   }
@@ -825,7 +831,7 @@ export class RoomConnection {
     if (this.hostGoneTimer) clearTimeout(this.hostGoneTimer);
     this.hostGoneTimer = null;
     if (!present) {
-      this.hostGoneTimer = setTimeout(() => this.close(t('room.hostLeft')), HOST_GONE_TIMEOUT_MS);
+      this.hostGoneTimer = setTimeout(() => this.close(t('room.hostLeft'), 'host-left'), HOST_GONE_TIMEOUT_MS);
     }
     this.callbacks.onHostPresence?.(present);
   }
