@@ -102,6 +102,9 @@ scope.onmessage = (event) => {
     case 'nextPlayers':
       session?.setNextPlayers(message.players);
       break;
+    case 'hold':
+      session?.holdNextRound();
+      break;
     case 'netInput':
       relay.onInput?.(message.slot, message.input);
       break;

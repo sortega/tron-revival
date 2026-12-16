@@ -174,6 +174,8 @@ export class TronGameState {
   // Cleared lines this frame (tracer paths), flat [x0, y0, x1, y1, ...]
   private frameClearedLines: number[] = [];
   // Deaths this frame, with their cause
+  /** No round starts after the one in progress (design/tournaments.md) */
+  holdNextRound = false;
   private frameDeaths: DeathEvent[] = [];
   // What human players feel this frame, flat [slot, kind, ...] (design/haptics.md)
   private frameFeels: number[] = [];
@@ -1875,6 +1877,8 @@ export class TronGameState {
     const next = this.nextPlayers;
     const staying = next === null ? this.playerConfigs : this.playerConfigs.filter(c =>
       next.some(n => n.slotIndex === c.slotIndex && n.owner === c.owner));
+    // A table of a tournament whose time is up plays no more rounds (design/tournaments.md)
+    if (this.holdNextRound) return;
     if (forced || (staying.every(c => this.playersReady.has(c.slotIndex)) && (staying.length > 0 || !locked))) {
       this.holdTicks.clear();
       this.holding.clear();

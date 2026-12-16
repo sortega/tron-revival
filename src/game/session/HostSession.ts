@@ -32,6 +32,8 @@ export interface HostSessionOptions {
    * round is sent, so the transport can change who gets which stream.
    */
   onRosterApplied?: (players: readonly GamePlayer[]) => void;
+  /** Sees every frame, besides the screen (`onFrame`): a tournament table's results */
+  observer?: (frame: TronGameStateData) => void;
 }
 
 /** Watchers get one message every this many ticks (design/spectators.md). */
@@ -155,6 +157,11 @@ export class HostSession implements GameSession {
   setNextPlayers(players: GamePlayer[]): void {
     this.pendingPlayers = sameRoster(players, this.players) ? null : players;
     this.game.setNextPlayers(this.pendingPlayers);
+  }
+
+  /** No round starts after the one in progress (design/tournaments.md). */
+  holdNextRound(): void {
+    this.game.holdNextRound = true;
   }
 
   /** The players of the round being played. */
@@ -289,6 +296,7 @@ export class HostSession implements GameSession {
   // Deliver a frame to the local view and to every guest
   private emit(frame: TronGameStateData): void {
     let t0 = perfStart();
+    this.options.observer?.(frame);
     this.onFrame?.(frame);
     perfEnd('events', t0);
     this.smoothLines?.apply(frame);

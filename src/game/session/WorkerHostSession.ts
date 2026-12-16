@@ -23,11 +23,15 @@ export interface AuthoritativeSession extends GameSession {
   makeSnapshot(): Uint8Array | Promise<Uint8Array>;
   /** Who plays from the next round on (design/spectators.md). */
   setNextPlayers(players: GamePlayer[]): void;
+  /** No round starts after the one in progress (design/tournaments.md). */
+  holdNextRound(): void;
 }
 
 export interface AuthoritativeOptions {
   /** A round started with different players; called before its first state is sent. */
   onRosterApplied?: (players: readonly GamePlayer[]) => void;
+  /** Sees every frame, besides the screen (`onFrame`): a tournament table's results */
+  observer?: (frame: TronGameStateData) => void;
 }
 
 export class WorkerHostSession implements AuthoritativeSession {
@@ -109,6 +113,11 @@ export class WorkerHostSession implements AuthoritativeSession {
     else this.post({ type: 'nextPlayers', players });
   }
 
+  holdNextRound(): void {
+    if (this.fallback) this.fallback.holdNextRound();
+    else this.post({ type: 'hold' });
+  }
+
   private handleVisibility = (): void => {
     this.post({ type: 'pause', paused: document.hidden });
   };
@@ -170,6 +179,7 @@ export class WorkerHostSession implements AuthoritativeSession {
         for (const frame of message.frames) {
           this.framesReceived++;
           this.lastFrame = frame;
+          this.options.observer?.(frame);
           this.onFrame?.(frame);
         }
         perfEnd('events', t0);
