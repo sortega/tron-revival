@@ -44,6 +44,10 @@ a real device
 
 ## Gameplay
 
+- [ ] **Fidelity to the 2003 build** (`design/old-tron-2003.md`, table "The rewrite against
+      the 2003 game"): the owner picks which of the candidates to take — item odds and
+      6 + players at the start (D1–D3), satellite numbers (D4, D7), doors that stop shots
+      (D8), the colour gag's odds and length (D11), portal distances (D13)
 - [x] Items can spawn hidden under a closed door (faithful, but maybe not fun). It's fine. It's also a bonus for the shield item.
 - [ ] **Satellites crossing the screen** kill whatever is on their way and turn round
       mid-arena (`design/bodyguards.md`, "the orbiting bug, on purpose"): keep, make the

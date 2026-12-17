@@ -3,6 +3,7 @@
 High-level architecture of the web revival of Teratron. Detailed designs:
 
 - [old-tron-design.md](./old-tron-design.md) — the original game (the reference for gameplay)
+- [old-tron-2003.md](./old-tron-2003.md) — the last build of the original, decompiled: what it adds to the 2001 source and where the rewrite differs
 - [local-and-ai.md](./local-and-ai.md) — sessions, local play, AI players, automated validation
 - [networking.md](./networking.md) — connectivity, rooms and lobby, netcode, resilience
 - [level-hazards.md](./level-hazards.md) — per-level hazards: automatic doors, shell bursts, the dentist's hand

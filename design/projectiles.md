@@ -147,8 +147,9 @@ background.)
 
 ### Blast
 
-The blast is centred on the pixel or player that was hit, and it is **round** (the original
-used squares):
+The blast is centred on the pixel or player that was hit, and it is **round** (the 2001
+source used squares; the 2003 build erases a disc of 60 too, and keeps boxes for players
+and items, [old-tron-2003.md](./old-tron-2003.md)):
 
 | | Radius |
 |---|---|
@@ -164,8 +165,9 @@ strips in `clearedAreas`.
 
 When two bombs collide (the double blast) the **whole game area goes white**: completely
 white for 0.4 s (28 ticks), then the arena comes back as the white fades away over 4 s
-(280 ticks, linear). The flash is not in the original; it is this version's way of saying
-that something out of the ordinary went off.
+(280 ticks, linear). The original (2003 build) flashes too — a `fade` to white and back, with 21 explosions
+and its own sound — though shorter; it is the game's way of saying that something out of
+the ordinary went off.
 
 - It covers the 750 × 600 arena and everything in it (trails, heads, items, the level),
   and **not the side panel**.

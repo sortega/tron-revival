@@ -43,7 +43,10 @@ This project follows a **spec-driven development** approach:
 - **`scripts/`** - Asset builders (`sprites-source/` is packed into the atlas by
   `npm run sprites`), the relay lock, benchmarks
 - **`old-tron/`** - The original Div2 source and assets: reference only, never executed
-  code. `npm run original` plays it in DOSBox Staging for comparison
+  code. `TRON.PRG` is the source as of 2001; the game as last built (2003) only exists
+  compiled, and `TRON-2003.decompiled.prg` is its source recovered by
+  `npm run decompile` (`scripts/div2/`, `design/old-tron-2003.md`) — generated, not edited.
+  `npm run original` plays it in DOSBox Staging for comparison
   (`npm run original -- SETUP.EXE` for its sound set-up).
 - **`TODO.md`** - The backlog.
 

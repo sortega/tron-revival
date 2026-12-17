@@ -9,6 +9,12 @@ another head, and passes closed doors (G4, see `design/architecture.md`); tracer
 they land (`design/projectiles.md`); spectators, the mobile lobby and the countdown sign that
 shows your player (part of A1) are in. File and line references are those of `9dcb2b6`.
 
+**Status (17 December 2026).** The 2003 executable has been decompiled
+(`design/old-tron-2003.md`), which settles the caveat below: satellites, the Slow weapon,
+the ridiculous-death counter, the colour gag, the mega-bomb flash and the ready-up are the
+original's, not additions of the rewrite (section 6 is wrong about them), and G1, G3, G4
+(doors), G6 and G18 describe the 2001 source, which the 2003 game had already changed.
+
 **Sources.** Original: `old-tron/TRON.PRG` (Div2, CP850, header dated 09/08/01; line numbers
 below are lines of that file), the loose art in `old-tron/media/MAP/` and the sounds in
 `old-tron/media/`. Rewrite: branch `revival-2026` at `9dcb2b6`.

@@ -2,6 +2,8 @@
 
 This document describes the complete mechanics of the original Teratron game written in Div2 for MS-DOS (dated 09/08/01).
 
+**It describes the 2001 source** (`old-tron/TRON.PRG`). The game as last built, in 2003, has more: satellites, the Slow weapon, ridiculous deaths, other item odds, a ready-up between rounds. That version was decompiled and is described in [old-tron-2003.md](./old-tron-2003.md); where the two differ, the 2003 one is the game people played.
+
 ## Game Overview
 
 **Teratron** (also titled "TERA-TRON") is a multiplayer Tron-style game where 2-4 players control vehicles that leave colored trails behind them. Players die when they collide with any trail (including their own), with the last player standing winning the round.

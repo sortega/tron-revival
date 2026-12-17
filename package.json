@@ -39,6 +39,7 @@
     "bench:render": "node scripts/bench/render-bench.mjs",
     "bench:wasm": "node scripts/bench/wasm/run.mjs",
     "original": "sh scripts/run-original.sh",
+    "decompile": "python3 scripts/div2/decompile.py old-tron/compiled/TRON.EXE scripts/div2/builtins.json scripts/div2/teratron-names.json > old-tron/TRON-2003.decompiled.prg",
     "bots:strength": "node scripts/bench/run-node.mjs scripts/bots/strength.ts",
     "bots:snapshots": "node scripts/bench/run-node.mjs scripts/bots/snapshots.ts",
     "bots:cost": "node scripts/bench/run-node.mjs scripts/bots/cost.ts",

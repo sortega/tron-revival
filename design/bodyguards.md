@@ -1,7 +1,9 @@
 # Bodyguards (satellites)
 
-The *Bodyguard* item gives the player who picks it up a satellite. Satellites are an
-addition of the rewrite (the original game has none). A player can collect several.
+The *Bodyguard* item gives the player who picks it up a satellite. A player can collect
+several. Satellites are in the original as last built (2003), not in its 2001 source; what
+they did there — simpler than this: no planning, no bouncing bullets, team-mates killed —
+is in [old-tron-2003.md](./old-tron-2003.md), with the differences (D4–D7).
 
 Related: [projectiles.md](./projectiles.md), [local-and-ai.md](./local-and-ai.md) (bots).
 
@@ -36,8 +38,9 @@ arena. When its target lies beyond one (the owner is near an edge, or has just g
 through it), the target is the wrapped position on the other side, and the satellite
 flies there **straight across the screen** instead of taking the short way through the
 edge — about a second for the full width — and comes back the same way. This is how the
-owner remembers the original behaving (the `TRON.PRG` kept in `old-tron/` has no
-satellite to check against), and it is kept as a feature: while crossing, the satellite
+owner remembers the original behaving, and the decompiled 2003 build confirms it
+(`Guardaespaldas` advances with `xadvance` towards a place taken modulo the arena,
+[old-tron-2003.md](./old-tron-2003.md)); it is kept as a feature: while crossing, the satellite
 protects nobody and kills any enemy on its way; an owner hugging an edge has satellites
 that keep darting across the arena. Satellites freeze when the round ends and disappear with their owner.
 

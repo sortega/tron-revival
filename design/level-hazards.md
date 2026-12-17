@@ -81,10 +81,11 @@ At 70 ticks/s: closed 2.9 s, moving 0.4 s, open 2.9 s. Doors start every round c
 
 - A player whose head is on a solid door pixel dies (death cause `door`). This is checked
   after every pixel-step, with the frame of the current tick.
-- **A Shield takes the player through a closed door** (unlike the original, where the door
-  killed regardless). One whose Shield runs out inside the door dies there.
+- **A Shield takes the player through a closed door** (as in the 2003 build of the
+  original; in the 2001 source the door killed regardless). One whose Shield runs out inside the door dies there.
 - Doors are not part of the collision grid. Projectiles, tracers, bombs, satellites and
-  items ignore them, and weapons cannot damage them.
+  items ignore them, and weapons cannot damage them. (In the 2003 build of the original a
+  door stops bullets, tracers and bombs: [old-tron-2003.md](./old-tron-2003.md), D8.)
 - Trails drawn through an open doorway stay in the collision grid. The closed leaves cover
   them on screen, and they are still there when the door opens again (original behaviour:
   the door is a sprite over the background). A doorway can thus get blocked for good until
