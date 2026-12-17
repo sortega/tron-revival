@@ -31,6 +31,7 @@ import {
   NO_OWNER,
   PORTAL_RADIUS,
   PORTAL_OUTER_RADIUS,
+  PORTAL_SATELLITE_EXIT,
   PORTAL_FRAME_COUNT,
   AUTOMATIC_ITEMS,
   WEAPON_ITEMS,
@@ -132,7 +133,7 @@ export class TronGameState {
   portals: TeleportPortal[] = [];
   private nextPortalId = 0;
   private readonly PORTAL_MIN_DISTANCE = 100;       // Minimum distance between portal endpoints
-  private readonly PORTAL_MIN_PLAYER_DISTANCE = 80; // Minimum distance from player start positions
+  private readonly PORTAL_CORNER_CLEARANCE = 40;    // No mouth this near, on both axes, to a starting corner
   private readonly PORTAL_ANIM_SPEED = 3;           // Advance portal frame every N ticks (slower = higher)
   private portalAnimTick = 0;
 
@@ -249,21 +250,18 @@ export class TronGameState {
   private whiteFlashRemainingFrames: number = 0;
   private readonly WHITE_FLASH_DURATION = WHITE_FLASH_DURATION;
 
-  // Bodyguard constants
-  private readonly BODYGUARD_ORBIT_RADIUS = 30;      // 30 pixels from player
-  private readonly BODYGUARD_ORBIT_PERIOD = 140;     // 2 seconds at 70fps
+  // Satellites: the numbers of the 2003 build of the original (design/bodyguards.md)
+  private readonly BODYGUARD_ORBIT_RADIUS = 28;      // Orbit, and how far it can jump onto its place
+  private readonly BODYGUARD_ORBIT_STEP = 4;         // Degrees per tick: a turn in 90 ticks
+  private readonly BODYGUARD_RANGE = 38;             // What it goes for, around the owner
+  private readonly BODYGUARD_SPEED = 8;              // Pixels per tick when its place is farther than a jump
+  private readonly BODYGUARD_TOUCH = 7;              // Two satellites this near are touching (the sprite's size)
   private readonly BODYGUARD_KILL_RADIUS = 5;        // Kill players within 5px
-  private readonly BODYGUARD_ACTION_RADIUS = 50;     // Area around the owner that satellites defend
   private readonly BODYGUARD_BLOCK_RADIUS = 5;       // Stops projectiles passing this close
-  private readonly BODYGUARD_LOOKAHEAD = 6;          // Ticks of projectile flight considered
-  private readonly BODYGUARD_DEADLY_MISS = 10;       // A course passing this close to the owner comes first
-  private readonly BODYGUARD_STANDOFF = 12;          // Block at least this far from the owner (bullets explode)
-  private readonly BODYGUARD_SPEED = 10000;          // 10 pixels/tick
 
   // Bodyguard state
   private bodyguards: Bodyguard[] = [];
   private nextBodyguardId = 0;
-  private bodyguardBaseAngle: number = 0;  // Shared rotation angle for synchronized orbits
 
   // Player configs for restarting rounds
   private playerConfigs: GamePlayer[];
@@ -428,7 +426,6 @@ export class TronGameState {
     this.whiteFlashRemainingFrames = 0;
     this.bodyguards = [];
     this.nextBodyguardId = 0;
-    this.bodyguardBaseAngle = 0;
     this.doorTick = 0;
     this.hand = LEVELS[this.currentLevelIndex]?.hand ? createHand() : null;
 
@@ -460,7 +457,7 @@ export class TronGameState {
     // Spawn 2 portals at round start
     this.spawnPortals();
 
-    // Spawn initial items (6 items at round start)
+    // Spawn initial items (6 plus one per player)
     this.itemLauncher.spawnInitialItems(this.items, () =>
       this.players.map(p => ({
         x: p.getScreenX(),
@@ -1939,11 +1936,10 @@ export class TronGameState {
 
   // Spawn a single teleport portal pair at round start
   private spawnPortals(): void {
-    // Get all player starting positions to avoid
-    const playerCount = this.playerConfigs.length;
+    // The four starting corners, however many play (design/items-and-portals.md)
     const startPositions: { x: number; y: number }[] = [];
-    for (let i = 0; i < playerCount; i++) {
-      const pos = getStartingPosition(i, playerCount);
+    for (let i = 0; i < 4; i++) {
+      const pos = getStartingPosition(i, 4);
       startPositions.push({ x: pos.x, y: pos.y });
     }
 
@@ -1956,7 +1952,7 @@ export class TronGameState {
 
   // Create a single portal, avoiding player positions
   private createPortal(avoidPositions: { x: number; y: number }[]): TeleportPortal | null {
-    const margin = 30; // Keep portals away from edges
+    const margin = 20; // The way out (16 px from the centre) stays inside the arena
     const maxAttempts = 100;
 
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
@@ -1977,16 +1973,11 @@ export class TronGameState {
         continue;
       }
 
-      // Check distance from player start positions
-      let tooCloseToPlayer = false;
-      for (const pos of avoidPositions) {
-        const d1 = Math.sqrt((x1 - pos.x) ** 2 + (y1 - pos.y) ** 2);
-        const d2 = Math.sqrt((x2 - pos.x) ** 2 + (y2 - pos.y) ** 2);
-        if (d1 < this.PORTAL_MIN_PLAYER_DISTANCE || d2 < this.PORTAL_MIN_PLAYER_DISTANCE) {
-          tooCloseToPlayer = true;
-          break;
-        }
-      }
+      // Not in the 40 px box around a starting corner (the original's `Boca`)
+      const clear = this.PORTAL_CORNER_CLEARANCE;
+      const near = (x: number, y: number, pos: { x: number; y: number }): boolean =>
+        Math.abs(pos.x - x) <= clear && Math.abs(pos.y - y) <= clear;
+      const tooCloseToPlayer = avoidPositions.some(pos => near(x1, y1, pos) || near(x2, y2, pos));
 
       if (tooCloseToPlayer) {
         continue;
@@ -2173,22 +2164,14 @@ export class TronGameState {
     return perm.some((val, idx) => val === idx);
   }
 
-  // Spawn a bodyguard for the player
+  // A new satellite for the player, on top of it and at the start of its orbit
   private activateBodyguard(player: TronPlayer): void {
-    // Spawn new bodyguard at player's current position
     this.bodyguards.push({
       id: this.nextBodyguardId++,
       ownerSlot: player.slotIndex,
       x: player.x,
       y: player.y,
-      phaseOffset: 0, // Will be redistributed below
-    });
-
-    // Redistribute phase offsets for all bodyguards of this player
-    const playerBodyguards = this.bodyguards.filter(b => b.ownerSlot === player.slotIndex);
-    const count = playerBodyguards.length;
-    playerBodyguards.forEach((bg, i) => {
-      bg.phaseOffset = (360 / count) * i;
+      angle: 0,
     });
   }
 
@@ -2198,9 +2181,11 @@ export class TronGameState {
     return bg.id >= 0;
   }
 
-  // Satellites spare their owner and, in team mode, the owner's team-mates
-  private bodyguardSpares(bg: Bodyguard, slot: SlotIndex): boolean {
-    return slot === bg.ownerSlot || (this.gameMode === 'team' && slot % 2 === bg.ownerSlot % 2);
+  // What a satellite lets through: its owner's H-bombs, and the bullet it has just
+  // bounced. The owner's other shots stop at it like anybody's (design/bodyguards.md)
+  private bodyguardIgnores(bg: Bodyguard, proj: Projectile): boolean {
+    if (proj.ownerSlot !== bg.ownerSlot) return false;
+    return proj.type === 'bomb' || proj.bouncedBy === bg.id;
   }
 
   private wrapDelta(d: number, size: number): number {
@@ -2209,10 +2194,11 @@ export class TronGameState {
     return d;
   }
 
-  // Move a satellite towards a position. As in the original, it knows nothing about the
-  // edges: a target beyond one is the wrapped position on the other side of the arena,
-  // and the satellite flies to it straight across the screen instead of taking the
-  // short way through the edge (design/bodyguards.md). Returns the path travelled.
+  // Move a satellite towards its place: a jump if it is nearer than the orbit radius,
+  // otherwise a step. As in the original, it knows nothing about the edges: a place
+  // beyond one is the wrapped position on the other side of the arena, and the satellite
+  // flies to it straight across the screen instead of taking the short way through the
+  // edge (design/bodyguards.md). Returns the stretch it advanced (a point after a jump).
   private moveBodyguardToward(
     bg: Bodyguard, targetX: number, targetY: number
   ): { x0: number; y0: number; x1: number; y1: number } {
@@ -2223,13 +2209,14 @@ export class TronGameState {
     const dist = Math.hypot(dx, dy);
     if (dist < 0.001) return { x0, y0, x1: x0, y1: y0 };
 
-    const step = Math.min(dist, this.BODYGUARD_SPEED / 1000);
+    const jump = dist < this.BODYGUARD_ORBIT_RADIUS;
+    const step = jump ? dist : this.BODYGUARD_SPEED;
     const x1 = x0 + (dx / dist) * step;
     const y1 = y0 + (dy / dist) * step;
     // Float error at most: the target is inside the arena
     bg.x = Math.min(PLAY_WIDTH - 0.001, Math.max(0, x1)) * 1000;
     bg.y = Math.min(PLAY_HEIGHT - 0.001, Math.max(0, y1)) * 1000;
-    return { x0, y0, x1, y1 };
+    return jump ? { x0: x1, y0: y1, x1, y1 } : { x0, y0, x1, y1 };
   }
 
   // The first satellite an enemy projectile meets on the path it travels this tick
@@ -2238,7 +2225,7 @@ export class TronGameState {
   ): { bg: Bodyguard; t: number } | null {
     let best: { bg: Bodyguard; t: number } | null = null;
     for (const bg of this.bodyguards) {
-      if (bg.ownerSlot === proj.ownerSlot || !this.bodyguardAlive(bg)) continue;
+      if (this.bodyguardIgnores(bg, proj) || !this.bodyguardAlive(bg)) continue;
       const bx = bg.x / 1000;
       const by = bg.y / 1000;
       if (proj.type === 'bomb') {
@@ -2254,15 +2241,21 @@ export class TronGameState {
   }
 
   // A satellite stops a projectile at (x, y). Returns true if the projectile is gone;
-  // a Glock bullet is not: it bounces straight back and now belongs to the satellite's
-  // owner. Nothing here harms the satellite except a bomb's blast.
+  // somebody else's Glock bullet is not: it bounces straight back and now belongs to the
+  // satellite's owner. Nothing here harms the satellite except a bomb's blast.
   private blockProjectile(bg: Bodyguard, proj: Projectile, x: number, y: number): boolean {
     if (proj.type === 'bomb') {
       // The bomb goes off here (and its blast takes the satellite with it)
       this.bombImpact(Math.floor(proj.x / 1000), Math.floor(proj.y / 1000), proj.ownerSlot);
       return true;
     }
+    if (proj.type === 'bullet' && proj.ownerSlot === bg.ownerSlot) {
+      // The owner's own bullet explodes there, as in the original
+      this.projectileImpact(Math.floor(x), Math.floor(y), proj.ownerSlot);
+      return true;
+    }
     if (proj.type === 'bullet') {
+      proj.bouncedBy = bg.id;
       proj.x = (((x % PLAY_WIDTH) + PLAY_WIDTH) % PLAY_WIDTH) * 1000;
       proj.y = (((y % PLAY_HEIGHT) + PLAY_HEIGHT) % PLAY_HEIGHT) * 1000;
       proj.direction = (proj.direction + 180) % 360;
@@ -2273,184 +2266,100 @@ export class TronGameState {
     return true; // Tracers just disappear
   }
 
-  // Drop destroyed satellites and spread the survivors evenly around their orbit
   private removeDeadBodyguards(): void {
-    const owners = new Set<SlotIndex>();
-    for (const bg of this.bodyguards) {
-      if (!this.bodyguardAlive(bg)) owners.add(bg.ownerSlot);
-    }
-    if (owners.size === 0) return;
-    this.bodyguards = this.bodyguards.filter(bg => this.bodyguardAlive(bg));
-    for (const ownerSlot of owners) {
-      const remaining = this.bodyguards.filter(b => b.ownerSlot === ownerSlot);
-      remaining.forEach((bg, i) => {
-        bg.phaseOffset = (360 / remaining.length) * i;
-      });
+    if (this.bodyguards.some(bg => !this.bodyguardAlive(bg))) {
+      this.bodyguards = this.bodyguards.filter(bg => this.bodyguardAlive(bg));
     }
   }
 
-  // Where a satellite could stop a projectile: points on its course over the next few
-  // ticks that lie inside the owner's area of action, on the way in. Positions are
-  // relative to the owner, who is assumed to keep moving as now; `t` is the number of
-  // ticks until the projectile gets there. `miss` is how close the course gets.
-  private threatPoints(
-    proj: Projectile, owner: TronPlayer
-  ): { points: { x: number; y: number; t: number }[]; miss: number } | null {
-    const rad = (proj.direction * Math.PI) / 180;
-    const speed = proj.speed / 1000;
-    const ownerRad = (owner.direction * Math.PI) / 180;
-    const vx = Math.cos(rad) * speed - Math.cos(ownerRad);
-    const vy = Math.sin(rad) * speed - Math.sin(ownerRad);
-    const rx = this.wrapDelta((proj.x - owner.x) / 1000, PLAY_WIDTH);
-    const ry = this.wrapDelta((proj.y - owner.y) / 1000, PLAY_HEIGHT);
-    // Cheap rejection: cannot get near in the time considered
-    const reach = this.BODYGUARD_ACTION_RADIUS + (speed + 1) * this.BODYGUARD_LOOKAHEAD;
-    if (Math.abs(rx) > reach || Math.abs(ry) > reach) return null;
-
-    // Sample finely enough that a fast tracer cannot jump over the area
-    const perTick = Math.max(1, Math.ceil(speed / (this.BODYGUARD_SPEED / 1000)));
-    const life = proj.remainingFrames ?? Infinity;
-    const inside: { x: number; y: number; t: number; dist: number }[] = [];
-    let miss = Infinity;
-    for (let k = 0; k <= this.BODYGUARD_LOOKAHEAD * perTick; k++) {
-      const t = k / perTick;
-      if (t > life) break;
-      const x = rx + vx * t;
-      const y = ry + vy * t;
-      const dist = Math.hypot(x, y);
-      if (dist > miss) break; // Past its closest approach: on the way out
-      miss = dist;
-      if (dist <= this.BODYGUARD_ACTION_RADIUS) inside.push({ x, y, t, dist });
+  // What a satellite goes for: the first thing found within range of its owner (plain
+  // distance, as in the original) — somebody else's bullet, somebody else's tracer,
+  // another player (not a team-mate)
+  private bodyguardTarget(
+    bg: Bodyguard, ownerX: number, ownerY: number, gone: Set<number>
+  ): { x: number; y: number } | null {
+    const near = (x: number, y: number): boolean => Math.hypot(x - ownerX, y - ownerY) <= this.BODYGUARD_RANGE;
+    for (const type of ['bullet', 'tracer'] as const) {
+      for (const proj of this.projectiles) {
+        if (proj.type !== type || proj.ownerSlot === bg.ownerSlot || gone.has(proj.id)) continue;
+        if (near(proj.x / 1000, proj.y / 1000)) return { x: proj.x / 1000, y: proj.y / 1000 };
+      }
     }
-    if (inside.length === 0) return null;
-    // Stop it before it is close enough to hurt the owner (a bullet explodes), if possible
-    const early = inside.filter(p => p.dist >= this.BODYGUARD_STANDOFF);
-    return { points: early.length > 0 ? early : inside, miss };
+    for (const player of this.players) {
+      if (!player.alive || player.slotIndex === bg.ownerSlot) continue;
+      if (this.gameMode === 'team' && player.slotIndex % 2 === bg.ownerSlot % 2) continue;
+      if (near(player.getScreenX(), player.getScreenY())) return { x: player.getScreenX(), y: player.getScreenY() };
+    }
+    return null;
   }
 
-  // Tick all satellites: pick a job for each, move, and resolve contacts
+  // Tick all satellites, each in turn: find a target or keep to the orbit, move, and
+  // resolve contacts (design/bodyguards.md)
   private tickBodyguards(): void {
-    // Advance shared base angle (all bodyguards orbit in sync)
-    this.bodyguardBaseAngle = (this.bodyguardBaseAngle + 360 / this.BODYGUARD_ORBIT_PERIOD) % 360;
-
-    const radius = this.BODYGUARD_ACTION_RADIUS;
-    const speed = this.BODYGUARD_SPEED / 1000;
     const blocked = new Set<number>();
 
-    for (const ownerSlot of new Set(this.bodyguards.map(bg => bg.ownerSlot))) {
-      const guards = this.bodyguards.filter(bg => bg.ownerSlot === ownerSlot && this.bodyguardAlive(bg));
-      const owner = this.players.find(p => p.slotIndex === ownerSlot);
-      if (!owner || !owner.alive) {
-        for (const bg of guards) bg.id = -1; // Satellites go with their owner
+    for (const bg of this.bodyguards) {
+      if (!this.bodyguardAlive(bg)) continue;
+      // The owner, or where it died: a satellite outlives it
+      const owner = this.players.find(p => p.slotIndex === bg.ownerSlot);
+      if (!owner) {
+        bg.id = -1;
         continue;
       }
       const ownerX = owner.x / 1000;
       const ownerY = owner.y / 1000;
-      const relative = (bg: Bodyguard): { x: number; y: number } => ({
-        x: this.wrapDelta(bg.x / 1000 - ownerX, PLAY_WIDTH),
-        y: this.wrapDelta(bg.y / 1000 - ownerY, PLAY_HEIGHT),
-      });
 
-      // Where each satellite should go, relative to the owner
-      const targets = new Map<Bodyguard, { x: number; y: number }>();
-      const free = new Set(guards);
+      let place = this.bodyguardTarget(bg, ownerX, ownerY, blocked);
+      if (place) {
+        bg.angle = ((Math.atan2(ownerY - place.y, place.x - ownerX) * 180) / Math.PI + 360) % 360;
+      } else {
+        const other = this.bodyguards.find(o => o !== bg && o.ownerSlot === bg.ownerSlot && this.bodyguardAlive(o) &&
+          Math.hypot(o.x - bg.x, o.y - bg.y) / 1000 < this.BODYGUARD_TOUCH);
+        if (other) bg.angle = (other.angle + 180) % 360;
+        const rad = (bg.angle * Math.PI) / 180;
+        place = {
+          x: ownerX + Math.cos(rad) * this.BODYGUARD_ORBIT_RADIUS,
+          y: ownerY - Math.sin(rad) * this.BODYGUARD_ORBIT_RADIUS,
+        };
+      }
 
-      // 1. Block projectiles: most urgent threat first, each by the satellite that can
-      //    be on its course soonest
-      const threats: { points: { x: number; y: number; t: number }[]; miss: number }[] = [];
+      const heading = Math.atan2(place.y - bg.y / 1000, place.x - bg.x / 1000);
+      let path = this.moveBodyguardToward(bg, place.x, place.y);
+
+      // A portal mouth sends it out of the other, along the way it was going
+      for (const portal of this.portals) {
+        const into1 = Math.hypot(bg.x / 1000 - portal.x1, bg.y / 1000 - portal.y1) < PORTAL_RADIUS;
+        const into2 = Math.hypot(bg.x / 1000 - portal.x2, bg.y / 1000 - portal.y2) < PORTAL_RADIUS;
+        if (!into1 && !into2) continue;
+        const x = (into1 ? portal.x2 : portal.x1) + Math.cos(heading) * PORTAL_SATELLITE_EXIT;
+        const y = (into1 ? portal.y2 : portal.y1) + Math.sin(heading) * PORTAL_SATELLITE_EXIT;
+        bg.x = Math.min(PLAY_WIDTH - 0.001, Math.max(0, x)) * 1000;
+        bg.y = Math.min(PLAY_HEIGHT - 0.001, Math.max(0, y)) * 1000;
+        path = { x0: bg.x / 1000, y0: bg.y / 1000, x1: bg.x / 1000, y1: bg.y / 1000 };
+        break;
+      }
+
+      bg.angle = (bg.angle + this.BODYGUARD_ORBIT_STEP) % 360;
+
+      // Other people's projectiles it ran into
       for (const proj of this.projectiles) {
-        if (proj.ownerSlot === ownerSlot || blocked.has(proj.id)) continue;
-        const threat = this.threatPoints(proj, owner);
-        if (threat) threats.push(threat);
-      }
-      // Shots that would hit come before shots that would miss; then the most urgent
-      const deadly = (miss: number): number => (miss < this.BODYGUARD_DEADLY_MISS ? 0 : 1);
-      threats.sort((a, b) => deadly(a.miss) - deadly(b.miss) || a.points[0]!.t - b.points[0]!.t);
-      for (const threat of threats) {
-        if (free.size === 0) break;
-        let best: { bg: Bodyguard; point: { x: number; y: number }; cost: number } | null = null;
-        for (const bg of free) {
-          const at = relative(bg);
-          // Of the points on the course it can reach in time, the one closest to the
-          // owner (a satellite right next to the owner covers a whole spread of shots);
-          // failing that, the point it gets closest to reaching
-          let point = threat.points[0]!;
-          let cost = Infinity;
-          for (const candidate of threat.points) {
-            // By the time the projectile is `t` ticks ahead the satellite has moved
-            // ceil(t) times (at least once: it moves right now)
-            const moves = Math.max(1, Math.ceil(candidate.t));
-            const short = Math.hypot(candidate.x - at.x, candidate.y - at.y) - this.BODYGUARD_BLOCK_RADIUS - speed * moves;
-            const candidateCost = short <= 0 ? Math.hypot(candidate.x, candidate.y) : 1000 + short;
-            if (candidateCost < cost) {
-              point = candidate;
-              cost = candidateCost;
-            }
-          }
-          if (!best || cost < best.cost) best = { bg, point, cost };
-        }
-        if (best) {
-          targets.set(best.bg, best.point);
-          free.delete(best.bg);
+        if (!this.bodyguardAlive(bg)) break;
+        if (this.bodyguardIgnores(bg, proj) || blocked.has(proj.id)) continue;
+        const touching = proj.type === 'bomb'
+          ? this.bombCovers(proj, bg.x / 1000, bg.y / 1000, this.BODYGUARD_BLOCK_RADIUS)
+          : this.distanceToPath(proj.x / 1000, proj.y / 1000, path.x0, path.y0, path.x1, path.y1) < this.BODYGUARD_BLOCK_RADIUS;
+        if (touching && this.blockProjectile(bg, proj, proj.x / 1000, proj.y / 1000)) {
+          blocked.add(proj.id);
         }
       }
 
-      // 2. Attack intruders: enemy heads inside the area
-      if (free.size > 0) {
-        const intruders: { x: number; y: number }[] = [];
+      // Anybody but the owner it ran into (not once the round is over)
+      if (this.phase !== 'waiting_ready') {
         for (const player of this.players) {
-          if (!player.alive || this.bodyguardSpares(guards[0]!, player.slotIndex)) continue;
-          const x = this.wrapDelta(player.getScreenX() - ownerX, PLAY_WIDTH);
-          const y = this.wrapDelta(player.getScreenY() - ownerY, PLAY_HEIGHT);
-          if (Math.hypot(x, y) <= radius) intruders.push({ x, y });
-        }
-        if (intruders.length > 0) {
-          for (const bg of free) {
-            const at = relative(bg);
-            let nearest = intruders[0]!;
-            for (const intruder of intruders) {
-              if (Math.hypot(intruder.x - at.x, intruder.y - at.y) < Math.hypot(nearest.x - at.x, nearest.y - at.y)) {
-                nearest = intruder;
-              }
-            }
-            targets.set(bg, nearest);
-          }
-        }
-      }
-
-      for (const bg of guards) {
-        // 3. Nothing to do: orbit the owner (base angle + phase offset)
-        let target = targets.get(bg);
-        if (!target) {
-          const rad = ((this.bodyguardBaseAngle + bg.phaseOffset) * Math.PI) / 180;
-          target = { x: Math.cos(rad) * this.BODYGUARD_ORBIT_RADIUS, y: Math.sin(rad) * this.BODYGUARD_ORBIT_RADIUS };
-        }
-        // Never leave the area of action
-        const far = Math.hypot(target.x, target.y);
-        if (far > radius) target = { x: (target.x / far) * radius, y: (target.y / far) * radius };
-
-        const path = this.moveBodyguardToward(bg, ownerX + target.x, ownerY + target.y);
-
-        // Enemy projectiles it ran into
-        for (const proj of this.projectiles) {
-          if (!this.bodyguardAlive(bg)) break;
-          if (proj.ownerSlot === bg.ownerSlot || blocked.has(proj.id)) continue;
-          const touching = proj.type === 'bomb'
-            ? this.bombCovers(proj, bg.x / 1000, bg.y / 1000, this.BODYGUARD_BLOCK_RADIUS)
-            : this.distanceToPath(proj.x / 1000, proj.y / 1000, path.x0, path.y0, path.x1, path.y1) < this.BODYGUARD_BLOCK_RADIUS;
-          if (touching && this.blockProjectile(bg, proj, proj.x / 1000, proj.y / 1000)) {
-            blocked.add(proj.id);
-          }
-        }
-
-        // Enemy players it ran into (not once the round is over)
-        if (this.phase !== 'waiting_ready') {
-          for (const player of this.players) {
-            if (!player.alive || this.bodyguardSpares(bg, player.slotIndex)) continue;
-            const dist = this.distanceToPath(player.getScreenX(), player.getScreenY(), path.x0, path.y0, path.x1, path.y1);
-            if (dist < this.BODYGUARD_KILL_RADIUS) {
-              this.killPlayerWithSound(player, false, 'bodyguard', bg.ownerSlot);
-            }
+          if (!player.alive || player.slotIndex === bg.ownerSlot) continue;
+          const dist = this.distanceToPath(player.getScreenX(), player.getScreenY(), path.x0, path.y0, path.x1, path.y1);
+          if (dist < this.BODYGUARD_KILL_RADIUS) {
+            this.killPlayerWithSound(player, false, 'bodyguard', bg.ownerSlot);
           }
         }
       }

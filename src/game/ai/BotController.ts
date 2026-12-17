@@ -24,7 +24,9 @@ import type { TerritoryUse } from './territorySense';
 const TURN_DEG = 4;                  // Degrees per step at full lock (matches TronPlayer)
 const DEG = Math.PI / 180;
 /** Keep this far from an enemy that has satellites (their area of action plus a margin). */
-const GUARDED_RADIUS = 56;
+const GUARDED_RADIUS = 44;
+/** A team-mate's satellites do not come for you, but kill on their orbit: keep out of it. */
+const GUARDED_RADIUS_TEAM = 34;
 const FIRE_ZONE_STEPS = 80;          // How far ahead bots mind the level guns' fire zones
 const DOOR_MARGIN_TICKS = 25;        // Doors must stay open this long after we pass
 const FLEE_RANGE = 180;              // Run from an enemy we should avoid when it is this close
@@ -869,16 +871,16 @@ export class BotController {
     }
     // Satellites attack anyone inside their owner's area of action (design/bodyguards.md):
     // the whole area is deadly, and it travels with the owner
-    const guarded = new Set<number>();
+    const guarded = new Map<number, number>();
     for (const bg of game.getBodyguards()) {
       if (bg.ownerSlot === me.slotIndex) continue;
-      if (game.gameMode === 'team' && bg.ownerSlot % 2 === me.slotIndex % 2) continue;
-      guarded.add(bg.ownerSlot);
+      const mate = game.gameMode === 'team' && bg.ownerSlot % 2 === me.slotIndex % 2;
+      guarded.set(bg.ownerSlot, mate ? GUARDED_RADIUS_TEAM : GUARDED_RADIUS);
     }
     for (const p of game.players) {
       if (!p.alive || !guarded.has(p.slotIndex)) continue;
       const rad = p.direction * DEG;
-      hazards.push({ x: p.x / 1000, y: p.y / 1000, vx: Math.cos(rad), vy: Math.sin(rad), radius: GUARDED_RADIUS, maxStep: 45 });
+      hazards.push({ x: p.x / 1000, y: p.y / 1000, vx: Math.cos(rad), vy: Math.sin(rad), radius: guarded.get(p.slotIndex)!, maxStep: 45 });
     }
     return hazards;
   }

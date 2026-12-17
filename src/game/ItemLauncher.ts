@@ -5,9 +5,18 @@ import { AUTOMATIC_ITEMS, WEAPON_ITEMS, ITEM_SPAWN_MARGIN } from '../types/game'
 import { PLAY_WIDTH, PLAY_HEIGHT } from './constants';
 import type { Rng } from './rng';
 
-const INITIAL_ITEM_COUNT = 6;
-const MIN_SPAWN_INTERVAL = 200;  // frames
-const MAX_SPAWN_INTERVAL = 800;  // frames
+// Numbers of the 2003 build of the original (design/items-and-portals.md)
+const INITIAL_ITEM_COUNT = 6;    // plus one per player
+const MIN_FIRST_INTERVAL = 100;  // ticks until the first item after those
+const MAX_FIRST_INTERVAL = 400;
+const MIN_SPAWN_INTERVAL = 200;  // ticks between items from then on
+const MAX_SPAWN_INTERVAL = 800;
+const SWAP_PERCENT = 24;         // Automatic items that are Swap before the even draw
+const MYSTERY_ONE_IN = 7;        // Items disguised as a mystery
+/** Weapons by weight (of 121): the original's table, with one more chance for the first. */
+export const WEAPON_WEIGHTS: Readonly<Record<string, number>> = {
+  glock: 21, rifle: 15, uzi: 20, bomb: 20, lock_borders: 10, shotgun: 15, turbo: 10, slow: 10,
+};
 const ITEM_HP = 40;              // Items can be shot down
 
 export class ItemLauncher {
@@ -22,13 +31,14 @@ export class ItemLauncher {
     items: GameItem[],
     getPlayerPositions: () => { x: number; y: number }[]
   ): void {
-    for (let i = 0; i < INITIAL_ITEM_COUNT; i++) {
+    const count = INITIAL_ITEM_COUNT + getPlayerPositions().length;
+    for (let i = 0; i < count; i++) {
       const item = this.createItem(getPlayerPositions);
       if (item) {
         items.push(item);
       }
     }
-    this.resetSpawnTimer();
+    this.resetSpawnTimer(MIN_FIRST_INTERVAL, MAX_FIRST_INTERVAL);
   }
 
   // Called each frame during playing phase. As in the original, items keep appearing
@@ -55,36 +65,39 @@ export class ItemLauncher {
     this.nextSpawnInterval = 0;
   }
 
-  private resetSpawnTimer(): void {
+  private resetSpawnTimer(min = MIN_SPAWN_INTERVAL, max = MAX_SPAWN_INTERVAL): void {
     this.spawnTimer = 0;
-    this.nextSpawnInterval = MIN_SPAWN_INTERVAL +
-      Math.floor(this.rng() * (MAX_SPAWN_INTERVAL - MIN_SPAWN_INTERVAL));
+    this.nextSpawnInterval = min + Math.floor(this.rng() * (max - min + 1));
+  }
+
+  /** Which item comes next (design/items-and-portals.md). */
+  private drawDefinition(): ItemDefinition | undefined {
+    if (this.rng() < 0.5) {
+      if (this.rng() * 100 < SWAP_PERCENT) return AUTOMATIC_ITEMS.find(d => d.sprite === 'random_item');
+      return AUTOMATIC_ITEMS[Math.floor(this.rng() * AUTOMATIC_ITEMS.length)];
+    }
+    const total = WEAPON_ITEMS.reduce((sum, d) => sum + (WEAPON_WEIGHTS[d.sprite] ?? 0), 0);
+    let roll = this.rng() * total;
+    for (const def of WEAPON_ITEMS) {
+      roll -= WEAPON_WEIGHTS[def.sprite] ?? 0;
+      if (roll < 0) return def;
+    }
+    return WEAPON_ITEMS[0];
   }
 
   private createItem(
     getPlayerPositions: () => { x: number; y: number }[]
   ): GameItem | null {
-    // 40% automatic, 60% weapon
-    const roll = this.rng();
-    let category: ItemCategory;
-    let itemDef: ItemDefinition | undefined;
-
-    if (roll < 0.4) {
-      category = 'automatic';
-      itemDef = AUTOMATIC_ITEMS[Math.floor(this.rng() * AUTOMATIC_ITEMS.length)];
-    } else {
-      category = 'weapon';
-      itemDef = WEAPON_ITEMS[Math.floor(this.rng() * WEAPON_ITEMS.length)];
-    }
-
+    const itemDef = this.drawDefinition();
     if (!itemDef) return null;
+    const category: ItemCategory = itemDef.category;
 
     // Find valid position
     const position = this.findValidPosition(getPlayerPositions());
     if (!position) return null;
 
-    // 10% chance to be a mystery item (shows random_item sprite, triangular collision)
-    const mystery = this.rng() < 0.1;
+    // One in 7 is a mystery item (shows random_item sprite, triangular collision)
+    const mystery = this.rng() * MYSTERY_ONE_IN < 1;
 
     return {
       id: this.nextItemId++,

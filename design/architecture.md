@@ -8,6 +8,7 @@ High-level architecture of the web revival of Teratron. Detailed designs:
 - [networking.md](./networking.md) — connectivity, rooms and lobby, netcode, resilience
 - [level-hazards.md](./level-hazards.md) — per-level hazards: automatic doors, shell bursts, the dentist's hand
 - [projectiles.md](./projectiles.md) — what bullets, tracers and bombs hit, and how
+- [items-and-portals.md](./items-and-portals.md) — which items appear, how many and where; the portal's mouths
 - [bodyguards.md](./bodyguards.md) — satellites: what they block, attack and how they wear out
 - [teams.md](./teams.md) — team mode: scoring and how it is shown
 - [spectators.md](./spectators.md) — watching a game, the join code on the game screen, joining from the next round

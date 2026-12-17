@@ -110,6 +110,7 @@ export interface Projectile {
   remainingFrames?: number;      // Lifespan for tracer bullets (undefined = infinite)
   ownerCooldown?: number;        // Frames until owner collision is checked (prevents instant self-kill)
   hp?: number;                   // Bomb HP (starts at 100, destroyed when reaches 0)
+  bouncedBy?: number;            // Id of the satellite a bullet bounced off: that one lets it go (host only)
 }
 
 // Explosion animation
@@ -127,7 +128,7 @@ export interface Bodyguard {
   ownerSlot: SlotIndex;
   x: number;           // Fixed-point ×1000
   y: number;           // Fixed-point ×1000
-  phaseOffset: number; // Phase offset in degrees (for multiple bodyguards)
+  angle: number;       // Where on its orbit, in degrees, anticlockwise on screen (design/bodyguards.md)
 }
 
 // Player state during gameplay (serializable for network)
@@ -266,7 +267,8 @@ export interface TeleportPortal {
 
 // Portal constants
 export const PORTAL_RADIUS = 14;  // Collision radius (matches 40x40 sprite visual radius)
-export const PORTAL_OUTER_RADIUS = 18;  // Where player appears after teleport
+export const PORTAL_OUTER_RADIUS = 16;  // Where whoever goes in comes out, from the centre of the other mouth (the original's)
+export const PORTAL_SATELLITE_EXIT = 23;  // The same for a satellite
 export const PORTAL_FRAME_COUNT = 30;  // Animation frames (portal_01 to portal_30)
 
 // === Level Types ===

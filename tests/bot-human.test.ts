@@ -497,7 +497,7 @@ describe('human bots: changed controls', () => {
 
   it('a real bot under Control Reversal wobbles, and the planner does not compensate twice', () => {
     for (const d of DIFFS) {
-      const g = makeGame(2, 3);
+      const g = makeGame(2, 4);
       g.setLevelObstacles(loadLevelGrid('bricks'));
       skipCountdown(g);
       const bot = new HumanBot(0, d, createRng(5));

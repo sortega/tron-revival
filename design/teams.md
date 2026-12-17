@@ -55,7 +55,7 @@ score is derived from it wherever it is shown.
 - Friendly fire is on: trails, shots and blasts hurt team-mates like anyone else.
 - The *Slow* weapon, which slows the other players while its trigger is held, does not
   slow team-mates. (No weapon speeds other players up; Turbo only affects its user.)
-- Satellites spare team-mates ([bodyguards.md](./bodyguards.md)).
+- Satellites do not go for team-mates, but kill one who gets in their way ([bodyguards.md](./bodyguards.md)).
 - Bots do not hunt team-mates ([local-and-ai.md](./local-and-ai.md)).
 
 ## Validation

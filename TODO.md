@@ -45,9 +45,13 @@ a real device
 ## Gameplay
 
 - [ ] **Fidelity to the 2003 build** (`design/old-tron-2003.md`, table "The rewrite against
-      the 2003 game"): the owner picks which of the candidates to take — item odds and
-      6 + players at the start (D1–D3), satellite numbers (D4, D7), doors that stop shots
-      (D8), the colour gag's odds and length (D11), portal distances (D13)
+      the 2003 game"). Adopted on 17 December: item odds, 6 + players items, mysteries,
+      satellites (but for the bouncing bullet), portals. Candidates left for the owner:
+      satellites destroyed within 70 px of a blast (D7), doors that stop shots (D8), the
+      colour gag's odds and length (D11)
+- [ ] **Play the new satellites and item mix**: only checked in unit tests. Swap is now a
+      third of the automatic items; a satellite kills whoever comes within 38 px at once
+      (a team-mate only if in its way) and stops its owner's own shots; portals can sit 45 px from a starting corner
 - [x] Items can spawn hidden under a closed door (faithful, but maybe not fun). It's fine. It's also a bonus for the shield item.
 - [ ] **Satellites crossing the screen** kill whatever is on their way and turn round
       mid-arena (`design/bodyguards.md`, "the orbiting bug, on purpose"): keep, make the

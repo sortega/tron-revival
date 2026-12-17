@@ -145,9 +145,9 @@ describe('satellites attack intruders', () => {
           break;
         }
       }
-      // Caught soon after crossing the 50 px line
-      expect(deathDistance, `from ${from.toFixed(1)}`).toBeGreaterThan(30);
-      expect(deathDistance).toBeLessThan(52);
+      // Caught on coming within range (38 px)
+      expect(deathDistance, `from ${from.toFixed(1)}`).toBeGreaterThan(25);
+      expect(deathDistance).toBeLessThan(40);
     }
   });
 
@@ -159,18 +159,98 @@ describe('satellites attack intruders', () => {
     expect(run(g, 150, () => false)).toEqual([]);
     for (const bg of g.getBodyguards()) {
       const o = g.players[OWNER]!;
-      expect(Math.hypot((bg.x - o.x) / 1000, (bg.y - o.y) / 1000)).toBeLessThan(51);
+      expect(Math.hypot((bg.x - o.x) / 1000, (bg.y - o.y) / 1000)).toBeLessThan(30);
     }
   });
 
-  it('do not harm team-mates', () => {
+  it('do not go for a team-mate, but kill one who gets in their way', () => {
+    // Slot 3 is on the owner's team (slots 1 and 3). Alongside, inside the orbit: left alone
     const g = arena(4, 'team');
     const owner = guardedOwner(g, 2, 30);
-    // Slot 3 is on the owner's team (slots 1 and 3): drives alongside, well inside the area
-    place(g, 3, owner.x - 10, owner.y + 20, 0);
-    const deaths = run(g, 100, () => false);
-    expect(deaths.filter(d => d.includes('bodyguard'))).toEqual([]);
-    expect(g.players[3]!.alive).toBe(true);
+    place(g, 3, owner.x - 10, owner.y + 15, 0);
+    expect(run(g, 100, () => false).filter(d => d.includes('bodyguard'))).toEqual([]);
+    for (const bg of g.getBodyguards()) {
+      const o = g.players[OWNER]!;
+      expect(Math.hypot((bg.x - o.x) / 1000, (bg.y - o.y) / 1000)).toBeGreaterThan(26.5);
+    }
+    // Alongside on the orbit itself: run over
+    const h = arena(4, 'team');
+    const at = guardedOwner(h, 2, 30);
+    place(h, 3, at.x, at.y + 28, 0);
+    expect(run(h, 100, () => false)).toContain('3:bodyguard');
+  });
+
+  it('stop their owner\'s own bullets, which explode there', () => {
+    const g = arena();
+    guardedOwner(g, 1, 10);
+    g.players[OWNER]!.equipWeapon('glock', 200);
+    let fired = 0;
+    for (let i = 0; i < 100; i++) {
+      g.tick(new Map<SlotIndex, TronInput>([[OWNER as SlotIndex, { steer: 0, action: i % 2 === 0 }]]));
+      g.items.length = 0;
+      g.serialize();
+      if (i % 2 === 0) fired++;
+    }
+    // Some did not get past the satellite crossing the line of fire; nobody was hurt
+    expect(g.getProjectiles().filter(p => p.type === 'bullet').length).toBeLessThan(fired);
+    expect(g.players[OWNER]!.alive).toBe(true);
+    expect(g.getBodyguards().length).toBe(1);
+  });
+
+  it('go on after their owner dies, and kill there', () => {
+    const g = arena(3);
+    place(g, 2, 100, 500, 0);   // Out of everybody's way
+    const owner = guardedOwner(g, 1, 30);
+    g.players[OWNER]!.alive = false;
+    idle(g, 100);
+    expect(g.getBodyguards().length).toBe(1);
+    const sat = g.getBodyguards()[0]!;
+    const died = g.players[OWNER]!;
+    expect(Math.hypot((sat.x - died.x) / 1000, (sat.y - died.y) / 1000)).toBeLessThan(30);
+    // Somebody drives past the place
+    place(g, 0, owner.x - 60, died.y / 1000 + 10, 0);
+    expect(run(g, 80, () => false)).toContain('0:bodyguard');
+  });
+});
+
+describe('satellites on their orbit', () => {
+  it('keep 28 px from the owner and go round in 90 ticks', () => {
+    const g = arena();
+    guardedOwner(g, 1, 10);
+    const owner = g.players[OWNER]!;
+    const angle = (): number => {
+      const sat = g.getBodyguards()[0]!;
+      const dx = (sat.x - owner.x) / 1000;
+      const dy = (sat.y - owner.y) / 1000;
+      expect(Math.hypot(dx, dy)).toBeGreaterThan(26.5);
+      expect(Math.hypot(dx, dy)).toBeLessThan(29.5);
+      return Math.atan2(-dy, dx);
+    };
+    const first = angle();
+    idle(g, 45);
+    // Half a turn later it is on the other side
+    expect(Math.abs(Math.abs(angle() - first) - Math.PI)).toBeLessThan(0.15);
+    idle(g, 45);
+    expect(Math.abs(angle() - first)).toBeLessThan(0.15);
+  });
+
+  it('two of them end up on opposite sides', () => {
+    const g = arena();
+    guardedOwner(g, 2, 60);
+    const [a, b] = g.getBodyguards();
+    expect(Math.hypot(a!.x - b!.x, a!.y - b!.y) / 1000).toBeGreaterThan(50);
+  });
+
+  it('a portal mouth sends one out of the other', () => {
+    const g = arena();
+    guardedOwner(g, 1, 10);
+    // A mouth where the satellite is, the other far away
+    const at = g.getBodyguards()[0]!;
+    g.portals.push({ id: 1, x1: Math.round(at.x / 1000), y1: Math.round(at.y / 1000), x2: 600, y2: 100, animFrame: 0 });
+    idle(g, 1);
+    const sat = g.getBodyguards()[0]!;
+    // 23 px out of the other mouth
+    expect(Math.abs(Math.hypot(sat.x / 1000 - 600, sat.y / 1000 - 100) - 23)).toBeLessThan(1);
   });
 });
 

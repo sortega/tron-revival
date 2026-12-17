@@ -314,8 +314,8 @@ describe('what players feel in their hands', () => {
     }
     return all;
   };
-  const start = (): TronGameState => {
-    const game = makeGame(2);
+  const start = (seed = 1): TronGameState => {
+    const game = makeGame(2, seed);
     skipCountdown(game);
     place(game, 0, 100, 300, 0);
     place(game, 1, 100, 500, 0);
@@ -355,7 +355,7 @@ describe('what players feel in their hands', () => {
   });
 
   it('the Uzi\'s spray is felt by who stands in it, and not by somebody out of its range', () => {
-    const game = start();
+    const game = start(2) // A seed whose first sprays leave player 1 alive;
     place(game, 1, 135, 315, 0);
     game.players[0]!.equipWeapon('uzi', undefined, 700);
     // Every tracer is a shot of its own: at most once per tick, for as long as it sprays

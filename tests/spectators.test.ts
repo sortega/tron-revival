@@ -147,7 +147,7 @@ describe('reduced stream for watchers', () => {
 
   it('extrapolates between messages so that watchers see smooth motion', () => {
     const run = (extrapolate: boolean): { steps: number; stalls: number; maxError: number } => {
-      const { net, host, config } = botGame('blank', 7);
+      const { net, host, config } = botGame('blank', 9);
       const watcher = new GuestSession(net.addMember('w', { delayMs: 30 }), null, config.players, { now: net.now, selfId: 'w', extrapolate });
       const result = { steps: 0, stalls: 0, maxError: 0 };
       let last: { x: number; y: number } | null = null;

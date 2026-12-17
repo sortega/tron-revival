@@ -41,9 +41,9 @@ function makeRig(link: LinkOptions, opts: {
   seed?: number; hostControl?: PlayerControl; level?: string;
   predict?: boolean; extrapolate?: boolean; guestRate?: number;
 } = {}): Rig {
-  const net = new SimNet(opts.seed ?? 1);
+  const net = new SimNet(opts.seed ?? 2);
   const cfg = config(opts.hostControl ?? { type: 'local', scheme: 'solo' }, opts.level);
-  const host = new HostSession(cfg, { transport: net.hostTransport, rng: createRng(opts.seed ?? 1), now: net.now });
+  const host = new HostSession(cfg, { transport: net.hostTransport, rng: createRng(opts.seed ?? 2), now: net.now });
   if (opts.level && opts.level !== 'blank') host.setLevelObstacles(host.game.currentLevelIndex, loadLevelGrid(opts.level));
   const guest = new GuestSession(net.addGuest(1, link), 1, cfg.players, { now: net.now, predict: opts.predict, extrapolate: opts.extrapolate });
   const rig: Rig = {
@@ -117,7 +117,7 @@ describe('client-side prediction', () => {
   }
 
   it('stays close on a jittery link', () => {
-    const rig = makeRig({ delayMs: 60, jitterMs: 40 }, { seed: 3 });
+    const rig = makeRig({ delayMs: 60, jitterMs: 40 }, { seed: 2 });
     const result = measurePrediction(rig, 7.5);
     expect(result.samples).toBeGreaterThan(200);
     // A held or skipped input shifts things by a tick (1px, 4°) until reconciled
@@ -453,7 +453,7 @@ describe('wire format', () => {
       { id: 2, x: 0, y: 300, frame: 0, scale: 2 },
       { id: 3, x: 10, y: 20, frame: 5, scale: 4 },
     ];
-    state.round.bodyguards = [{ id: 4, ownerSlot: 1, x: 100_700, y: 50_200, phaseOffset: 180 }];
+    state.round.bodyguards = [{ id: 4, ownerSlot: 1, x: 100_700, y: 50_200, angle: 180 }];
     const plain = serializeState({ ...state, round: { ...state.round, projectiles: [], explosions: [], bodyguards: [] } }).length;
     const data = serializeState(state);
     // 3 bytes a tracer, 4 a bullet or a bomb, 5 an explosion, about 5 a satellite

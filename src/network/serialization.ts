@@ -317,7 +317,7 @@ function packBodyguards(bodyguards: Bodyguard[]): number[] {
 function unpackBodyguards(packed: number[]): Bodyguard[] {
   const bodyguards: Bodyguard[] = [];
   for (let i = 0; i + 2 < packed.length; i += 3) {
-    bodyguards.push({ id: bodyguards.length, x: packed[i]! * 1000, y: packed[i + 1]! * 1000, ownerSlot: packed[i + 2]! as SlotIndex, phaseOffset: 0 });
+    bodyguards.push({ id: bodyguards.length, x: packed[i]! * 1000, y: packed[i + 1]! * 1000, ownerSlot: packed[i + 2]! as SlotIndex, angle: 0 });
   }
   return bodyguards;
 }

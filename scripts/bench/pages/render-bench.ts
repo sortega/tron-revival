@@ -104,7 +104,7 @@ function makeScene(kind: SceneKind): (frame: number) => SceneFrame {
         id: i, x: 100 + i * 110, y: 120 + ((i * 173) % 400), frame: (ticks + i * 6) % 39, ...(i < 2 && { scale: 2 }),
       })) : [],
       bodyguards: heavy ? heads.flatMap((h, i) => [0, 1, 2].map(k => ({
-        id: i * 3 + k, ownerSlot: i as SlotIndex, phaseOffset: k * 120,
+        id: i * 3 + k, ownerSlot: i as SlotIndex, angle: k * 120,
         x: (h.x + Math.cos((ticks * 2.5 + k * 120) * Math.PI / 180) * 30) * 1000,
         y: (h.y + Math.sin((ticks * 2.5 + k * 120) * Math.PI / 180) * 30) * 1000,
       }))) : [],

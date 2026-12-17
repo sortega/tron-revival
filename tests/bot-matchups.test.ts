@@ -92,7 +92,7 @@ function giveSatellites(g: Game, slot: number, count: number): void {
   const bodyguards = g.getBodyguards() as unknown as Record<string, unknown>[];
   const p = g.players[slot]!;
   for (let i = 0; i < count; i++) {
-    bodyguards.push({ id: 500 + slot * 10 + i, ownerSlot: slot, x: p.x + 30_000, y: p.y, phaseOffset: (360 / count) * i });
+    bodyguards.push({ id: 500 + slot * 10 + i, ownerSlot: slot, x: p.x + 30_000, y: p.y, angle: (360 / count) * i });
   }
 }
 

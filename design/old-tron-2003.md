@@ -171,24 +171,27 @@ within 70 px (a box, wrapping). Portals teleport satellites.
 
 ## The rewrite against the 2003 game
 
-What the rewrite does differently **today**, for the owner to decide; nothing here is
-approved. "Chosen" means a design document already says the difference is on purpose.
+What the rewrite did differently when the executable was decompiled. "Chosen" means a
+design document says the difference is on purpose; "Adopted" that the rewrite now does
+as the original (the *Rewrite* column then says what it did before):
+[items-and-portals.md](./items-and-portals.md), [bodyguards.md](./bodyguards.md). The
+candidates left are for the owner to decide.
 
 | # | 2003 original | Rewrite | |
 |---|---------------|---------|---|
-| D1 | Items: 50/50; Cambiazo a third of the automatic ones; weapons 21:15:20:20:10:15:10:10 | 40 % automatic / 60 % weapon, uniform inside each (`ItemLauncher.ts`) | Candidate |
-| D2 | 6 + players items at the start | 6 | Candidate |
-| D3 | 1 item in 7 disguised as mystery | 1 in 10 | Candidate |
-| D4 | Satellite: orbit 28 px, a turn in 1.3 s, range 38 px, 8 px/frame | 30 px, 2 s, 50 px, 10 px/tick (`TronGameState`) | Candidate (numbers) |
-| D5 | Satellite goes for bullets, then tracers, then players, where they are **now**; kills team-mates; outlives its owner | Plans against the projectile's future course, spares team-mates, goes with its owner ([bodyguards.md](./bodyguards.md)) | Chosen |
-| D6 | A Glock bullet explodes on a satellite; the owner's own tracers die on it | The bullet bounces back; own shots pass | Chosen |
+| D1 | Items: 50/50; Cambiazo a third of the automatic ones; weapons 21:15:20:20:10:15:10:10 | 40 % automatic / 60 % weapon, uniform inside each (`ItemLauncher.ts`) | **Adopted** 17 Dec 2026 |
+| D2 | 6 + players items at the start | 6 | **Adopted** 17 Dec 2026 |
+| D3 | 1 item in 7 disguised as mystery | 1 in 10 | **Adopted** 17 Dec 2026 |
+| D4 | Satellite: orbit 28 px, a turn in 1.3 s, range 38 px, 8 px/frame | 30 px, 2 s, 50 px, 10 px/tick (`TronGameState`) | **Adopted** 17 Dec 2026 |
+| D5 | Satellite goes for bullets, then tracers, then players, where they are **now**; kills team-mates; outlives its owner | Plans against the projectile's future course, spares team-mates, goes with its owner ([bodyguards.md](./bodyguards.md)) | **Adopted** 17 Dec 2026, except that it does not go for team-mates (it still kills one in its way) |
+| D6 | A Glock bullet explodes on a satellite; the owner's own tracers die on it | The bullet bounces back; own shots pass | Bounce: chosen, it stays. Own shots stopping at one's own satellite: **adopted** (17 Dec 2026) |
 | D7 | Satellites die in a single blast within 70 px (box) | 50 px | Candidate |
 | D8 | Doors stop bullets, tracers and bombs | Shots ignore doors ([level-hazards.md](./level-hazards.md)) | Candidate |
 | D9 | Mega explosion: one radius, 120, for everything, no wrap | Radii doubled: 120 / 100 / 140, wrapping | Chosen |
 | D10 | Single blast: players and items by boxes (50 and 70 on each axis) | Discs | Chosen |
 | D11 | The colour gag: 1 Cambiazo in 40, 10 s, two planes | 1 in 10, 4 s (`COLOR_BLINDNESS_DURATION`) | Candidate |
 | D12 | Cambiazo: 1 to players−1 rotations | Random permutation | Chosen (gap analysis G6) |
-| D13 | Portal exit 16 px; portals keep 40 px from the corners | 18 px (`PORTAL_OUTER_RADIUS`); 80 px | Candidate (small) |
+| D13 | Portal exit 16 px; portals keep 40 px from the corners | 18 px (`PORTAL_OUTER_RADIUS`); 80 px | **Adopted** 17 Dec 2026 |
 | D14 | Ridiculous: own colour, own tracer, own bomb; **not** own bullet (a bug) | Own bullet too | Chosen (the bug is not worth keeping) |
 | D15 | Results: presses count at once, but the round does not start before 100 frames (1.4 s) | Presses right after the round are ignored instead (`readyLockTicks`), and a ready-up can be undone | Chosen (same purpose) |
 | D16 | 9 levels: the blank one twice per cycle | 8 | Leave |
